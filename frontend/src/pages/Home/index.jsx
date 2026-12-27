@@ -23,12 +23,16 @@ import {
   Box,
   Alert,
   NumberInput,
+  SegmentedControl,
+  Select,
   Skeleton,
   rem,
 } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import {
   IconCheck,
+  IconLayoutGrid,
+  IconList,
   IconPlus,
   IconSearch,
   IconSettings,
@@ -36,6 +40,7 @@ import {
   IconDownload,
   IconCircleCheck,
   IconAlertCircle,
+  IconSparkles,
   IconX,
 } from '@tabler/icons-react';
 import { useNavigate } from 'react-router-dom';
@@ -43,6 +48,9 @@ import { useDisclosure, useMediaQuery } from '@mantine/hooks';
 import VersionUpdateAlert from '../../components/VersionUpdateAlert';
 import EditFeedModal from '../../components/EditFeedModal';
 import FeedCard from '../../components/FeedCard/FeedCard.jsx';
+import FeedListView from '../../components/FeedListView.jsx';
+import FeedBundleModal from '../../components/FeedBundleModal.jsx';
+import SubscribeModal from '../../components/SubscribeModal.jsx';
 import { useDateFormat } from '../../hooks/useDateFormat.js';
 import FeedHeader from '../../components/FeedHeader';
 import StatisticsCard from '../../components/StatisticsCard/StatisticsCard.jsx';
@@ -234,12 +242,37 @@ const Home = () => {
   });
   const [youtubeQuotaToday, setYoutubeQuotaToday] = useState(null);
   const [unifiedFeedDetail, setUnifiedFeedDetail] = useState(null);
+  const [bundles, setBundles] = useState([]);
+  const [viewMode, setViewMode] = useState(() => {
+    try {
+      return localStorage.getItem('pigeon_home_view_mode') || 'grid';
+    } catch {
+      return 'grid';
+    }
+  });
+  const [desktopSearch, setDesktopSearch] = useState('');
+  const [typeFilter, setTypeFilter] = useState('ALL');
+  const [bundleModalOpened, { open: openBundleModal, close: closeBundleModal }] =
+    useDisclosure(false);
+  const [editingBundle, setEditingBundle] = useState(null);
+  const [subscribeTarget, setSubscribeTarget] = useState(null);
+
+  const handleViewModeChange = (nextMode) => {
+    const resolved = nextMode === 'list' ? 'list' : 'grid';
+    setViewMode(resolved);
+    try {
+      localStorage.setItem('pigeon_home_view_mode', resolved);
+    } catch {
+      // Ignore storage quota errors
+    }
+  };
 
   const fetchFeeds = useCallback(async () => {
     try {
-      const [res, unifiedRes] = await Promise.all([
+      const [res, unifiedRes, bundleRes] = await Promise.all([
         API.get('/api/feed/list'),
         API.get('/api/feed/unified/detail/all').catch(() => null),
+        API.get('/api/feed/bundle/list').catch(() => null),
       ]);
       const { code, msg, data } = res.data;
       if (code !== 200) {
@@ -249,6 +282,9 @@ const Home = () => {
       setFeeds(data);
       if (unifiedRes?.data?.code === 200) {
         setUnifiedFeedDetail(unifiedRes.data.data);
+      }
+      if (bundleRes?.data?.code === 200 && Array.isArray(bundleRes.data.data)) {
+        setBundles(bundleRes.data.data);
       }
     } finally {
       setIsFeedListLoading(false);
@@ -434,32 +470,76 @@ const Home = () => {
     setFeedSource('');
   };
 
+  const globalPublicRssEnabled = Boolean(unifiedFeedDetail?.globalPublicRssEnabled);
+
   const unifiedFeed = {
     id: 'all',
     type: 'unified',
     source: 'PIGEON',
     title: t('feed_all_episodes', { defaultValue: 'All Episodes' }),
     customTitle: unifiedFeedDetail?.customTitle || null,
+    language: unifiedFeedDetail?.language || null,
     coverUrl: '/pigeonpod.svg',
     customCoverUrl: unifiedFeedDetail?.customCoverUrl || null,
     autoDownloadEnabled: true,
+    publicLinkEnabled: Boolean(unifiedFeedDetail?.publicLinkEnabled),
+    accessMode:
+      unifiedFeedDetail?.accessMode ||
+      (unifiedFeedDetail?.publicLinkEnabled ? 'PUBLIC' : 'INHERIT'),
     isBuiltIn: true,
   };
 
-  const allFeedsWithUnified = [unifiedFeed, ...feeds];
-  const mobileFeedSearchQuery = mobileFeedSearch.trim().toLowerCase();
-  const visibleFeeds =
-    isSmallScreen && mobileFeedSearchQuery
-      ? allFeedsWithUnified.filter((feedItem) =>
-          [feedItem?.customTitle, feedItem?.title].some((value) =>
-            String(value || '')
-              .toLowerCase()
-              .includes(mobileFeedSearchQuery),
-          ),
-        )
-      : allFeedsWithUnified;
+  const bundleFeedItems = (bundles || []).map((bundleItem) => ({
+    ...bundleItem,
+    type: 'bundle',
+    source: 'PIGEON',
+    coverUrl: '/pigeonpod.svg',
+    autoDownloadEnabled: true,
+    publicLinkEnabled: String(bundleItem?.accessMode || '').toUpperCase() === 'PUBLIC',
+    lastPublishedAt: bundleItem?.updatedAt || bundleItem?.createdAt || null,
+  }));
+
+  const allFeedsWithUnified = [unifiedFeed, ...bundleFeedItems, ...feeds];
+  const activeSearchQuery = (isSmallScreen ? mobileFeedSearch : desktopSearch).trim().toLowerCase();
+
+  const visibleFeeds = allFeedsWithUnified.filter((feedItem) => {
+    const itemType = String(feedItem?.type || '').toUpperCase();
+    const rawAccess = String(
+      feedItem?.accessMode || (feedItem?.publicLinkEnabled ? 'PUBLIC' : 'INHERIT'),
+    ).toUpperCase();
+    const effectivePublic =
+      rawAccess === 'PUBLIC' ? true : rawAccess === 'PRIVATE' ? false : globalPublicRssEnabled;
+
+    if (typeFilter === 'BUNDLES' && itemType !== 'UNIFIED' && itemType !== 'BUNDLE') {
+      return false;
+    }
+    if (typeFilter === 'CHANNEL' && itemType !== 'CHANNEL') {
+      return false;
+    }
+    if (typeFilter === 'PLAYLIST' && itemType !== 'PLAYLIST') {
+      return false;
+    }
+    if (typeFilter === 'PUBLIC' && !effectivePublic) {
+      return false;
+    }
+    if (typeFilter === 'PRIVATE' && effectivePublic) {
+      return false;
+    }
+
+    if (!activeSearchQuery) {
+      return true;
+    }
+    return [
+      feedItem?.customTitle,
+      feedItem?.title,
+      feedItem?.slug,
+      feedItem?.ruleTitleInclude,
+      feedItem?.titleContainKeywords,
+    ].some((value) => String(value || '').toLowerCase().includes(activeSearchQuery));
+  });
+
   const showNoMatchingFeeds =
-    isSmallScreen && Boolean(mobileFeedSearchQuery) && visibleFeeds.length === 0;
+    (Boolean(activeSearchQuery) || typeFilter !== 'ALL') && visibleFeeds.length === 0;
 
   const modalActions = [
     {
@@ -770,33 +850,155 @@ const Home = () => {
       {isFeedListLoading ? (
         <FeedGridSkeleton isSmallScreen={isSmallScreen} />
       ) : (
-        <Grid mt={isSmallScreen ? 'md' : 'lg'}>
-          {visibleFeeds.length > 0 ? (
-            visibleFeeds.map((feedItem) => {
-              const isAutoDownloadEnabled = feedItem?.autoDownloadEnabled !== false;
-              const pausedTooltip = t('auto_download_paused_tooltip');
-
-              return (
-                <FeedCard
-                  key={feedItem.id}
-                  feed={feedItem}
-                  onClick={() => goToFeedDetail(feedItem.type, feedItem.id)}
-                  dimmed={!isAutoDownloadEnabled}
-                  withTooltip={!isAutoDownloadEnabled}
-                  tooltipLabel={pausedTooltip}
+        <>
+          <Group
+            justify="space-between"
+            align="center"
+            mt={isSmallScreen ? 'sm' : 'lg'}
+            gap="xs"
+            wrap="wrap"
+          >
+            <Group gap="xs" wrap="wrap" style={{ flex: isSmallScreen ? '1 1 100%' : '1 1 auto' }}>
+              {!isSmallScreen ? (
+                <Input
+                  size="xs"
+                  w={220}
+                  leftSection={<IconSearch size={14} />}
+                  rightSection={
+                    desktopSearch ? (
+                      <ActionIcon
+                        variant="subtle"
+                        color="gray"
+                        size="xs"
+                        onClick={() => setDesktopSearch('')}
+                      >
+                        <IconX size={12} />
+                      </ActionIcon>
+                    ) : null
+                  }
+                  rightSectionPointerEvents="all"
+                  placeholder={t('search_feeds', { defaultValue: 'Search feeds' })}
+                  value={desktopSearch}
+                  onChange={(e) => setDesktopSearch(e.currentTarget.value)}
                 />
-              );
-            })
+              ) : null}
+              <Select
+                size="xs"
+                w={isSmallScreen ? 155 : 175}
+                value={typeFilter}
+                onChange={(val) => setTypeFilter(val || 'ALL')}
+                allowDeselect={false}
+                data={[
+                  { value: 'ALL', label: t('filter_all_feeds', { defaultValue: 'All Subscriptions' }) },
+                  { value: 'BUNDLES', label: t('filter_bundles_only', { defaultValue: 'Aggregation Feeds' }) },
+                  { value: 'CHANNEL', label: t('feed_type_channel') },
+                  { value: 'PLAYLIST', label: t('feed_type_playlist') },
+                  { value: 'PUBLIC', label: t('filter_public_rss', { defaultValue: 'Public (No Key)' }) },
+                  { value: 'PRIVATE', label: t('filter_private_rss', { defaultValue: 'API Key Required' }) },
+                ]}
+              />
+            </Group>
+
+            <Group gap="xs" wrap="nowrap">
+              {isAdmin ? (
+                <Button
+                  size="xs"
+                  variant="light"
+                  color="violet"
+                  leftSection={<IconSparkles size={14} />}
+                  onClick={() => {
+                    setEditingBundle(null);
+                    openBundleModal();
+                  }}
+                >
+                  {t('new_bundle_btn', { defaultValue: 'New Aggregation Feed' })}
+                </Button>
+              ) : null}
+              <SegmentedControl
+                size="xs"
+                value={viewMode}
+                onChange={handleViewModeChange}
+                data={[
+                  {
+                    value: 'grid',
+                    label: (
+                      <Group gap={4} wrap="nowrap">
+                        <IconLayoutGrid size={14} />
+                        {!isSmallScreen ? (
+                          <Text span size="xs">
+                            {t('view_mode_cards', { defaultValue: 'Cards' })}
+                          </Text>
+                        ) : null}
+                      </Group>
+                    ),
+                  },
+                  {
+                    value: 'list',
+                    label: (
+                      <Group gap={4} wrap="nowrap">
+                        <IconList size={14} />
+                        {!isSmallScreen ? (
+                          <Text span size="xs">
+                            {t('view_mode_list', { defaultValue: 'List & Params' })}
+                          </Text>
+                        ) : null}
+                      </Group>
+                    ),
+                  },
+                ]}
+              />
+            </Group>
+          </Group>
+
+          {visibleFeeds.length === 0 ? (
+            <Grid mt="md">
+              <Grid.Col span={12}>
+                <Text align="center" c="dimmed" size="lg">
+                  {showNoMatchingFeeds
+                    ? t('no_matching_feeds', { defaultValue: 'No matching feeds' })
+                    : t('no_feeds_available')}
+                </Text>
+              </Grid.Col>
+            </Grid>
+          ) : viewMode === 'list' ? (
+            <FeedListView
+              feeds={visibleFeeds}
+              isSmallScreen={isSmallScreen}
+              isAdmin={isAdmin}
+              globalPublicRssEnabled={globalPublicRssEnabled}
+              onOpenFeed={(item) => goToFeedDetail(item.type, item.id)}
+              onOpenSubscribe={(item) =>
+                setSubscribeTarget({
+                  type: item.type,
+                  id: item.id,
+                  title: item.customTitle || item.title,
+                })
+              }
+              onEditBundle={(item) => {
+                setEditingBundle(item);
+                openBundleModal();
+              }}
+            />
           ) : (
-            <Grid.Col span={12}>
-              <Text align="center" c="dimmed" size="lg">
-                {showNoMatchingFeeds
-                  ? t('no_matching_feeds', { defaultValue: 'No matching feeds' })
-                  : t('no_feeds_available')}
-              </Text>
-            </Grid.Col>
+            <Grid mt={isSmallScreen ? 'md' : 'lg'}>
+              {visibleFeeds.map((feedItem) => {
+                const isAutoDownloadEnabled = feedItem?.autoDownloadEnabled !== false;
+                const pausedTooltip = t('auto_download_paused_tooltip');
+
+                return (
+                  <FeedCard
+                    key={`${feedItem.type}-${feedItem.id}`}
+                    feed={feedItem}
+                    onClick={() => goToFeedDetail(feedItem.type, feedItem.id)}
+                    dimmed={!isAutoDownloadEnabled}
+                    withTooltip={!isAutoDownloadEnabled}
+                    tooltipLabel={pausedTooltip}
+                  />
+                );
+              })}
+            </Grid>
           )}
-        </Grid>
+        </>
       )}
 
       <Modal
@@ -955,6 +1157,29 @@ const Home = () => {
           ))}
         </Stack>
       </Modal>
+      <FeedBundleModal
+        opened={bundleModalOpened}
+        onClose={closeBundleModal}
+        bundle={editingBundle}
+        feeds={feeds}
+        onSaved={() => {
+          fetchFeeds().then();
+        }}
+        onDeleted={() => {
+          fetchFeeds().then();
+        }}
+      />
+      <SubscribeModal
+        opened={Boolean(subscribeTarget)}
+        onClose={() => setSubscribeTarget(null)}
+        feedType={subscribeTarget?.type}
+        feedId={subscribeTarget?.id}
+        feedTitle={subscribeTarget?.title}
+        isAdmin={isAdmin}
+        onAccessUpdated={() => {
+          fetchFeeds().then();
+        }}
+      />
     </Container>
   );
 };

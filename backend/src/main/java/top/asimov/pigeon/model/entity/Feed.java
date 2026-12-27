@@ -114,6 +114,9 @@ public abstract class Feed {
   @Default
   private Boolean publicLinkEnabled = Boolean.FALSE;
 
+  @Default
+  private String accessMode = "INHERIT";
+
   @TableField(fill = FieldFill.INSERT)
   private LocalDateTime subscribedAt;
 

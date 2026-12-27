@@ -78,6 +78,7 @@ public class SystemConfig {
 
   private Boolean publicRssEnabled;
   private Boolean unifiedFeedPublic;
+  private String unifiedFeedAccessMode;
 
   private Boolean podcastFooterEnabled;
   private String podcastFooterText;

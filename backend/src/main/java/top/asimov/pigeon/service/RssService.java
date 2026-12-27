@@ -48,6 +48,7 @@ import top.asimov.pigeon.model.dto.SubtitleInfo;
 import top.asimov.pigeon.model.entity.Channel;
 import top.asimov.pigeon.model.entity.Episode;
 import top.asimov.pigeon.model.entity.Feed;
+import top.asimov.pigeon.model.entity.FeedBundle;
 import top.asimov.pigeon.model.entity.FeedDefaults;
 import top.asimov.pigeon.model.entity.Playlist;
 import top.asimov.pigeon.model.entity.SystemConfig;
@@ -66,6 +67,7 @@ public class RssService {
   private final AppBaseUrlResolver appBaseUrlResolver;
   private final FeedDefaultsService feedDefaultsService;
   private final SystemConfigService systemConfigService;
+  private final FeedBundleService feedBundleService;
 
   public static final String DEFAULT_RSS_LANGUAGE = "en";
 
@@ -79,6 +81,15 @@ public class RssService {
       PlaylistService playlistService, MediaService mediaService, MessageSource messageSource,
       AppBaseUrlResolver appBaseUrlResolver, FeedDefaultsService feedDefaultsService,
       SystemConfigService systemConfigService) {
+    this(channelService, episodeService, playlistService, mediaService, messageSource,
+        appBaseUrlResolver, feedDefaultsService, systemConfigService, null);
+  }
+
+  @org.springframework.beans.factory.annotation.Autowired
+  public RssService(ChannelService channelService, EpisodeService episodeService,
+      PlaylistService playlistService, MediaService mediaService, MessageSource messageSource,
+      AppBaseUrlResolver appBaseUrlResolver, FeedDefaultsService feedDefaultsService,
+      SystemConfigService systemConfigService, FeedBundleService feedBundleService) {
     this.channelService = channelService;
     this.episodeService = episodeService;
     this.playlistService = playlistService;
@@ -87,6 +98,7 @@ public class RssService {
     this.appBaseUrlResolver = appBaseUrlResolver;
     this.feedDefaultsService = feedDefaultsService;
     this.systemConfigService = systemConfigService;
+    this.feedBundleService = feedBundleService;
   }
 
   public String generateRssFeed(String channelIdentification) throws MalformedURLException {
@@ -149,6 +161,48 @@ public class RssService {
 
     SyndFeed feed = createFeed(feedTitle, appBaseUrl,
         appendPodcastFooter("PigeonPod Unified Feed - All Episodes", config, false), language);
+    feed.setEntries(buildEntries(episodes, appBaseUrl, null, false, config));
+    return writeFeed(feed, coverUrl);
+  }
+
+  public String generateBundleRssFeed(FeedBundle bundle) throws MalformedURLException {
+    if (bundle == null || feedBundleService == null) {
+      throw new BusinessException("Bundle not found");
+    }
+    List<Episode> episodes = feedBundleService.getCompletedEpisodesForBundle(bundle);
+    String appBaseUrl = appBaseUrlResolver.requireBaseUrl();
+    SystemConfig config = getCurrentSystemConfig();
+
+    String feedTitle = StringUtils.hasText(bundle.getTitle())
+        ? bundle.getTitle().trim()
+        : "PigeonPod Bundle";
+    String baseDesc = StringUtils.hasText(bundle.getDescription())
+        ? bundle.getDescription().trim()
+        : "PigeonPod Custom Aggregation Feed - " + feedTitle;
+
+    String coverUrl = null;
+    if (StringUtils.hasText(bundle.getCustomCoverExt())) {
+      coverUrl = normalizeUrlProtocol(appBaseUrl) + "/media/feed/"
+          + FeedBundleService.coverFeedId(bundle.getId()) + "/cover";
+      if (bundle.getUpdatedAt() != null) {
+        coverUrl += "?v=" + bundle.getUpdatedAt().atZone(ZoneId.systemDefault()).toEpochSecond();
+      }
+    } else if (!episodes.isEmpty()) {
+      coverUrl = mediaService.resolveEpisodeCoverUrlForRss(appBaseUrl, episodes.get(0));
+      if (!StringUtils.hasText(coverUrl)) {
+        coverUrl = mediaService.getFallbackCoverUrl(episodes.get(0));
+      }
+    }
+    if (!StringUtils.hasText(coverUrl)) {
+      coverUrl = normalizeUrlProtocol(appBaseUrl) + "/pigeonpod.svg";
+    }
+
+    String language = StringUtils.hasText(bundle.getLanguage())
+        ? bundle.getLanguage().trim()
+        : resolveEffectiveLanguage(null);
+
+    SyndFeed feed = createFeed(feedTitle, appBaseUrl,
+        appendPodcastFooter(baseDesc, config, false), language);
     feed.setEntries(buildEntries(episodes, appBaseUrl, null, false, config));
     return writeFeed(feed, coverUrl);
   }

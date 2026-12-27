@@ -164,7 +164,14 @@ public class SystemConfigService {
 
   @Transactional(readOnly = true)
   public boolean isUnifiedFeedPublic() {
-    return Boolean.TRUE.equals(getCurrentConfig().getUnifiedFeedPublic());
+    return getUnifiedFeedAccessMode() == top.asimov.pigeon.model.enums.RssAccessMode.PUBLIC;
+  }
+
+  @Transactional(readOnly = true)
+  public top.asimov.pigeon.model.enums.RssAccessMode getUnifiedFeedAccessMode() {
+    SystemConfig config = getCurrentConfig();
+    return top.asimov.pigeon.model.enums.RssAccessMode.resolve(
+        config.getUnifiedFeedAccessMode(), config.getUnifiedFeedPublic());
   }
 
   @Transactional
@@ -175,10 +182,27 @@ public class SystemConfigService {
     }
     if (unifiedFeedPublic != null) {
       config.setUnifiedFeedPublic(unifiedFeedPublic);
+      config.setUnifiedFeedAccessMode(
+          Boolean.TRUE.equals(unifiedFeedPublic)
+              ? top.asimov.pigeon.model.enums.RssAccessMode.PUBLIC.name()
+              : top.asimov.pigeon.model.enums.RssAccessMode.INHERIT.name());
     }
     config.setUpdatedAt(LocalDateTime.now());
     systemConfigMapper.updateById(config);
     return getCurrentConfig();
+  }
+
+  @Transactional
+  public top.asimov.pigeon.model.enums.RssAccessMode updateUnifiedAccessMode(
+      top.asimov.pigeon.model.enums.RssAccessMode mode) {
+    SystemConfig config = ensureExists();
+    top.asimov.pigeon.model.enums.RssAccessMode resolved =
+        mode != null ? mode : top.asimov.pigeon.model.enums.RssAccessMode.INHERIT;
+    config.setUnifiedFeedAccessMode(resolved.name());
+    config.setUnifiedFeedPublic(resolved == top.asimov.pigeon.model.enums.RssAccessMode.PUBLIC);
+    config.setUpdatedAt(LocalDateTime.now());
+    systemConfigMapper.updateById(config);
+    return resolved;
   }
 
   @Transactional
@@ -271,6 +295,10 @@ public class SystemConfigService {
     }
     if (config.getUnifiedFeedPublic() == null) {
       config.setUnifiedFeedPublic(false);
+    }
+    if (!StringUtils.hasText(config.getUnifiedFeedAccessMode())) {
+      config.setUnifiedFeedAccessMode(
+          Boolean.TRUE.equals(config.getUnifiedFeedPublic()) ? "PUBLIC" : "INHERIT");
     }
     if (config.getPodcastFooterEnabled() == null) {
       config.setPodcastFooterEnabled(false);

@@ -117,20 +117,30 @@ public class FeedService {
       case PLAYLIST -> playlistService.getPlaylistPublicRssFeedUrl(id);
     };
     String privateUrl = getSubscribeUrl(type, id);
+    top.asimov.pigeon.model.enums.RssAccessMode accessMode = feed == null
+        ? top.asimov.pigeon.model.enums.RssAccessMode.INHERIT
+        : top.asimov.pigeon.model.enums.RssAccessMode.resolve(feed.getAccessMode(), feed.getPublicLinkEnabled());
+    boolean globalPublic = systemConfigService.isPublicRssEnabled();
     Map<String, Object> info = new HashMap<>();
     info.put("privateUrl", privateUrl);
     info.put("publicUrl", publicUrl);
-    info.put("publicEnabled", feed != null && Boolean.TRUE.equals(feed.getPublicLinkEnabled()));
-    info.put("globalPublicRssEnabled", systemConfigService.isPublicRssEnabled());
+    info.put("publicEnabled", accessMode == top.asimov.pigeon.model.enums.RssAccessMode.PUBLIC);
+    info.put("accessMode", accessMode.name());
+    info.put("effectivePublic", accessMode.isEffectivePublic(globalPublic));
+    info.put("globalPublicRssEnabled", globalPublic);
     return info;
   }
 
   public Map<String, Object> getUnifiedSubscribeInfo() {
+    top.asimov.pigeon.model.enums.RssAccessMode accessMode = systemConfigService.getUnifiedFeedAccessMode();
+    boolean globalPublic = systemConfigService.isPublicRssEnabled();
     Map<String, Object> info = new HashMap<>();
     info.put("privateUrl", getUnifiedSubscribeUrl());
     info.put("publicUrl", appBaseUrlResolver.requireBaseUrl() + "/api/rss/all.xml");
-    info.put("publicEnabled", systemConfigService.isUnifiedFeedPublic());
-    info.put("globalPublicRssEnabled", systemConfigService.isPublicRssEnabled());
+    info.put("publicEnabled", accessMode == top.asimov.pigeon.model.enums.RssAccessMode.PUBLIC);
+    info.put("accessMode", accessMode.name());
+    info.put("effectivePublic", accessMode.isEffectivePublic(globalPublic));
+    info.put("globalPublicRssEnabled", globalPublic);
     return info;
   }
 
@@ -142,8 +152,25 @@ public class FeedService {
     return getSubscribeInfo(type, id);
   }
 
+  public Map<String, Object> updateAccessMode(FeedType type, String id, String rawMode) {
+    top.asimov.pigeon.model.enums.RssAccessMode mode =
+        top.asimov.pigeon.model.enums.RssAccessMode.resolve(rawMode, null);
+    switch (type) {
+      case CHANNEL -> channelService.updateAccessMode(id, mode);
+      case PLAYLIST -> playlistService.updateAccessMode(id, mode);
+    }
+    return getSubscribeInfo(type, id);
+  }
+
   public Map<String, Object> updateUnifiedPublicLink(boolean enabled) {
     systemConfigService.updatePublicRssSettings(null, enabled);
+    return getUnifiedSubscribeInfo();
+  }
+
+  public Map<String, Object> updateUnifiedAccessMode(String rawMode) {
+    top.asimov.pigeon.model.enums.RssAccessMode mode =
+        top.asimov.pigeon.model.enums.RssAccessMode.resolve(rawMode, null);
+    systemConfigService.updateUnifiedAccessMode(mode);
     return getUnifiedSubscribeInfo();
   }
 
@@ -159,7 +186,10 @@ public class FeedService {
     detail.put("autoDownloadEnabled", true);
 
     if (config != null) {
-      detail.put("publicLinkEnabled", Boolean.TRUE.equals(config.getUnifiedFeedPublic()));
+      top.asimov.pigeon.model.enums.RssAccessMode accessMode = systemConfigService.getUnifiedFeedAccessMode();
+      detail.put("publicLinkEnabled", accessMode == top.asimov.pigeon.model.enums.RssAccessMode.PUBLIC);
+      detail.put("accessMode", accessMode.name());
+      detail.put("globalPublicRssEnabled", systemConfigService.isPublicRssEnabled());
       if (StringUtils.hasText(config.getUnifiedFeedCustomTitle())) {
         detail.put("customTitle", config.getUnifiedFeedCustomTitle());
       }

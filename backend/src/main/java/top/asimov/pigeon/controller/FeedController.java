@@ -65,6 +65,14 @@ public class FeedController {
   @PostMapping("/{type}/public-link/{id}")
   public SaResult updatePublicLink(@PathVariable String type, @PathVariable String id,
       @RequestBody Map<String, Object> payload) {
+    Object accessModeObj = payload != null ? payload.get("accessMode") : null;
+    if (accessModeObj instanceof String accessModeStr) {
+      if ("unified".equalsIgnoreCase(type) || "all".equalsIgnoreCase(id)) {
+        return SaResult.data(feedService.updateUnifiedAccessMode(accessModeStr));
+      }
+      FeedType feedType = feedService.resolveType(type);
+      return SaResult.data(feedService.updateAccessMode(feedType, id, accessModeStr));
+    }
     boolean enabled = payload != null && Boolean.TRUE.equals(payload.get("enabled"));
     if ("unified".equalsIgnoreCase(type) || "all".equalsIgnoreCase(id)) {
       return SaResult.data(feedService.updateUnifiedPublicLink(enabled));

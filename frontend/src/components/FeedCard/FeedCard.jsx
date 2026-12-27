@@ -10,7 +10,13 @@ import {
   Tooltip,
   ThemeIcon,
 } from '@mantine/core';
-import { IconBrandYoutubeFilled, IconBrandBilibili, IconBrandYoutube, IconHeadphones } from '@tabler/icons-react';
+import {
+  IconBrandYoutubeFilled,
+  IconBrandBilibili,
+  IconHeadphones,
+  IconLock,
+  IconWorld,
+} from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { formatDateWithPattern } from '../../helpers/utils';
 import { useDateFormat } from '../../hooks/useDateFormat';
@@ -20,21 +26,31 @@ const FeedCard = ({ feed, onClick, dimmed = false, withTooltip = false, tooltipL
   const { t } = useTranslation();
   const dateFormat = useDateFormat();
   const isUnified = feed?.type && String(feed.type).toLowerCase() === 'unified';
+  const isBundle = feed?.type && String(feed.type).toLowerCase() === 'bundle';
   const isPlaylist = feed?.type && String(feed.type).toLowerCase() === 'playlist';
   const feedTypeKey = isUnified
     ? 'feed_type_unified'
-    : isPlaylist
-    ? 'feed_type_playlist'
-    : 'feed_type_channel';
-  const feedTypeLabel = t(feedTypeKey);
+    : isBundle
+      ? 'feed_type_bundle'
+      : isPlaylist
+        ? 'feed_type_playlist'
+        : 'feed_type_channel';
+  const feedTypeLabel = t(feedTypeKey, {
+    defaultValue: isBundle ? 'Bundle' : undefined,
+  });
   const badgeGradient = isUnified
     ? { from: 'indigo', to: 'cyan', deg: 90 }
-    : isPlaylist
-    ? { from: 'green', to: 'lime', deg: 90 }
-    : { from: 'yellow', to: 'orange', deg: 90 };
+    : isBundle
+      ? { from: 'violet', to: 'blue', deg: 90 }
+      : isPlaylist
+        ? { from: 'green', to: 'lime', deg: 90 }
+        : { from: 'yellow', to: 'orange', deg: 90 };
   const normalizedSource = String(feed?.source || 'YOUTUBE').toUpperCase();
   const isBilibiliSource = normalizedSource === 'BILIBILI';
-  const isPigeonSource = isUnified || normalizedSource === 'PIGEON';
+  const isPigeonSource = isUnified || isBundle || normalizedSource === 'PIGEON';
+  const accessMode = String(
+    feed?.accessMode || (feed?.publicLinkEnabled ? 'PUBLIC' : 'INHERIT'),
+  ).toUpperCase();
   const sourceColor = isBilibiliSource ? '#0387bd' : '#ff0034';
 
   const coverImage = (
@@ -45,9 +61,13 @@ const FeedCard = ({ feed, onClick, dimmed = false, withTooltip = false, tooltipL
         referrerPolicy="no-referrer"
         w="100%"
         h="100%"
-        fit={isUnified && !feed.customCoverUrl ? 'contain' : 'cover'}
-        p={isUnified && !feed.customCoverUrl ? 'md' : 0}
-        bg={isUnified && !feed.customCoverUrl ? 'var(--mantine-color-default-hover)' : undefined}
+        fit={(isUnified || isBundle) && !feed.customCoverUrl ? 'contain' : 'cover'}
+        p={(isUnified || isBundle) && !feed.customCoverUrl ? 'md' : 0}
+        bg={
+          (isUnified || isBundle) && !feed.customCoverUrl
+            ? 'var(--mantine-color-default-hover)'
+            : undefined
+        }
       />
     </AspectRatio>
   );
@@ -105,6 +125,27 @@ const FeedCard = ({ feed, onClick, dimmed = false, withTooltip = false, tooltipL
             />
           )}
           {coverImage}
+          {accessMode === 'PUBLIC' ? (
+            <Badge
+              size="xs"
+              color="green"
+              variant="filled"
+              leftSection={<IconWorld size={10} />}
+              style={{ position: 'absolute', top: 6, right: 6, opacity: 0.92 }}
+            >
+              {t('access_badge_public', { defaultValue: 'Public' })}
+            </Badge>
+          ) : accessMode === 'PRIVATE' ? (
+            <Badge
+              size="xs"
+              color="red"
+              variant="filled"
+              leftSection={<IconLock size={10} />}
+              style={{ position: 'absolute', top: 6, right: 6, opacity: 0.92 }}
+            >
+              {t('access_badge_key', { defaultValue: 'Key' })}
+            </Badge>
+          ) : null}
           <Badge
             variant="gradient"
             gradient={badgeGradient}
@@ -129,10 +170,16 @@ const FeedCard = ({ feed, onClick, dimmed = false, withTooltip = false, tooltipL
       >
         {feed.customTitle || feed.title}
       </Text>
-      <Text c="dimmed" size="xs">
+      <Text c="dimmed" size="xs" lineClamp={1}>
         {isUnified
           ? t('feed_all_episodes_subtitle', { defaultValue: 'Unified Feed' })
-          : `${formatDateWithPattern(feed.lastPublishedAt, dateFormat)} ${t('updated')}`}
+          : isBundle
+            ? t('bundle_card_subtitle', {
+                defaultValue: '{{mode}} · {{count}} feeds',
+                mode: feed.mode || 'AUTO',
+                count: feed.matchedFeedCount ?? 0,
+              })
+            : `${formatDateWithPattern(feed.lastPublishedAt, dateFormat)} ${t('updated')}`}
       </Text>
     </Card>
   );

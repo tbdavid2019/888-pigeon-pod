@@ -148,7 +148,21 @@ public class ChannelService extends AbstractFeedService<Channel> {
 
   public boolean isPublicLinkEnabled(String channelIdentification) {
     Channel channel = findChannelByIdentification(channelIdentification);
-    return channel != null && Boolean.TRUE.equals(channel.getPublicLinkEnabled());
+    return channel != null && (Boolean.TRUE.equals(channel.getPublicLinkEnabled())
+        || top.asimov.pigeon.model.enums.RssAccessMode.PUBLIC == resolveAccessMode(channel));
+  }
+
+  public top.asimov.pigeon.model.enums.RssAccessMode resolveAccessMode(String channelIdentification) {
+    Channel channel = findChannelByIdentification(channelIdentification);
+    return resolveAccessMode(channel);
+  }
+
+  public top.asimov.pigeon.model.enums.RssAccessMode resolveAccessMode(Channel channel) {
+    if (channel == null) {
+      return top.asimov.pigeon.model.enums.RssAccessMode.INHERIT;
+    }
+    return top.asimov.pigeon.model.enums.RssAccessMode.resolve(
+        channel.getAccessMode(), channel.getPublicLinkEnabled());
   }
 
   /**

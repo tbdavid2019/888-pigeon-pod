@@ -7,8 +7,8 @@ import {
   Divider,
   Group,
   Modal,
+  SegmentedControl,
   Stack,
-  Switch,
   Text,
   TextInput,
   Tooltip,
@@ -19,28 +19,48 @@ import {
   IconExternalLink,
   IconLock,
   IconBrandApplePodcast,
+  IconShield,
   IconWorld,
 } from '@tabler/icons-react';
 import { API, copyToClipboard, showError, showSuccess } from '../helpers/index.js';
 import { useTranslation } from 'react-i18next';
 
-const SubscribeModal = ({ opened, onClose, feedType, feedId, feedTitle, isAdmin }) => {
+const SubscribeModal = ({
+  opened,
+  onClose,
+  feedType,
+  feedId,
+  feedTitle,
+  isAdmin,
+  onAccessUpdated,
+}) => {
   const { t } = useTranslation();
   const [loading, setLoading] = useState(false);
-  const [togglingPublic, setTogglingPublic] = useState(false);
+  const [updatingAccess, setUpdatingAccess] = useState(false);
   const [info, setInfo] = useState(null);
   const [copiedKey, setCopiedKey] = useState('');
 
-  const isUnified = feedType === 'unified' || feedId === 'all';
+  const normalizedType = String(feedType || '').toLowerCase();
+  const isUnified = normalizedType === 'unified' || feedId === 'all';
+  const isBundle = normalizedType === 'bundle';
+
+  const getSubscribeInfoEndpoint = () => {
+    if (isUnified) return '/api/feed/unified/subscribe-info/all';
+    if (isBundle) return `/api/feed/bundle/subscribe-info/${feedId}`;
+    return `/api/feed/${normalizedType}/subscribe-info/${feedId}`;
+  };
+
+  const getUpdateAccessEndpoint = () => {
+    if (isUnified) return '/api/feed/unified/public-link/all';
+    if (isBundle) return `/api/feed/bundle/access-mode/${feedId}`;
+    return `/api/feed/${normalizedType}/public-link/${feedId}`;
+  };
 
   const loadSubscribeInfo = async () => {
     if (!feedId) return;
     setLoading(true);
     try {
-      const endpoint = isUnified
-        ? '/api/feed/unified/subscribe-info/all'
-        : `/api/feed/${feedType}/subscribe-info/${feedId}`;
-      const res = await API.get(endpoint);
+      const res = await API.get(getSubscribeInfoEndpoint());
       if (res.data?.code === 200) {
         setInfo(res.data.data);
       } else {
@@ -60,29 +80,46 @@ const SubscribeModal = ({ opened, onClose, feedType, feedId, feedTitle, isAdmin 
     }
   }, [opened, feedType, feedId]);
 
-  const publicAccessible = Boolean(info?.publicEnabled || info?.globalPublicRssEnabled);
+  const currentAccessMode = String(
+    info?.accessMode || (info?.publicEnabled ? 'PUBLIC' : 'INHERIT'),
+  ).toUpperCase();
+  const publicAccessible =
+    info?.effectivePublic !== undefined
+      ? Boolean(info.effectivePublic)
+      : Boolean(info?.publicEnabled || info?.globalPublicRssEnabled);
 
-  const togglePublicLink = async (enabled) => {
-    setTogglingPublic(true);
+  const updateAccessMode = async (nextMode) => {
+    setUpdatingAccess(true);
     try {
-      const endpoint = isUnified
-        ? '/api/feed/unified/public-link/all'
-        : `/api/feed/${feedType}/public-link/${feedId}`;
-      const res = await API.post(endpoint, { enabled });
+      const res = await API.post(getUpdateAccessEndpoint(), {
+        accessMode: nextMode,
+        enabled: nextMode === 'PUBLIC',
+      });
       if (res.data?.code === 200) {
         setInfo(res.data.data);
-        showSuccess(
-          enabled
-            ? t('public_link_enabled_msg', { defaultValue: 'Public RSS link enabled (no API key required).' })
-            : t('public_link_disabled_msg', { defaultValue: 'Per-feed public RSS link disabled.' }),
-        );
+        if (onAccessUpdated) {
+          onAccessUpdated(res.data.data);
+        }
+        const msgKey =
+          nextMode === 'PUBLIC'
+            ? t('public_link_enabled_msg', {
+                defaultValue: 'Public RSS link enabled (no API key required).',
+              })
+            : nextMode === 'PRIVATE'
+              ? t('private_link_enforced_msg', {
+                  defaultValue: 'Private RSS enforced (API key always required).',
+                })
+              : t('inherit_access_mode_msg', {
+                  defaultValue: 'Now following global Public RSS setting.',
+                });
+        showSuccess(msgKey);
         return res.data.data;
       }
-      showError(res.data?.msg || 'Failed to update public link status');
+      showError(res.data?.msg || 'Failed to update RSS access policy');
     } catch {
-      showError('Failed to update public link status');
+      showError('Failed to update RSS access policy');
     } finally {
-      setTogglingPublic(false);
+      setUpdatingAccess(false);
     }
     return null;
   };
@@ -105,7 +142,7 @@ const SubscribeModal = ({ opened, onClose, feedType, feedId, feedTitle, isAdmin 
   const handleOneClickPublicCopy = async () => {
     if (!info?.publicUrl) return;
     if (!publicAccessible && isAdmin) {
-      const updated = await togglePublicLink(true);
+      const updated = await updateAccessMode('PUBLIC');
       if (updated?.publicUrl) {
         await handleCopyUrl('public', updated.publicUrl);
       }
@@ -118,6 +155,23 @@ const SubscribeModal = ({ opened, onClose, feedType, feedId, feedTitle, isAdmin 
   const pocketCastsFollowUrl = pocketCastsRssUrl
     ? `https://pocketcasts.com/follow/${pocketCastsRssUrl}`
     : '';
+
+  const accessBadge =
+    currentAccessMode === 'PUBLIC' ? (
+      <Badge color="green" size="xs" variant="light">
+        {t('access_mode_public_short', { defaultValue: 'Public (No Key)' })}
+      </Badge>
+    ) : currentAccessMode === 'PRIVATE' ? (
+      <Badge color="red" size="xs" variant="light">
+        {t('access_mode_private_short', { defaultValue: 'API Key Required' })}
+      </Badge>
+    ) : (
+      <Badge color={info?.globalPublicRssEnabled ? 'teal' : 'gray'} size="xs" variant="light">
+        {info?.globalPublicRssEnabled
+          ? t('access_mode_inherit_public', { defaultValue: 'Inherit (Global Public)' })
+          : t('access_mode_inherit_private', { defaultValue: 'Inherit (API Key)' })}
+      </Badge>
+    );
 
   return (
     <Modal
@@ -141,6 +195,59 @@ const SubscribeModal = ({ opened, onClose, feedType, feedId, feedTitle, isAdmin 
           </Text>
         ) : info ? (
           <>
+            {isAdmin ? (
+              <Stack gap={6}>
+                <Group justify="space-between" align="center">
+                  <Group gap="xs">
+                    <IconShield size={16} />
+                    <Text size="sm" fw={600}>
+                      {t('rss_access_policy_title', { defaultValue: 'API Key Policy' })}
+                    </Text>
+                  </Group>
+                  {accessBadge}
+                </Group>
+                <SegmentedControl
+                  fullWidth
+                  size="xs"
+                  disabled={updatingAccess}
+                  value={currentAccessMode}
+                  onChange={updateAccessMode}
+                  data={[
+                    {
+                      value: 'PUBLIC',
+                      label: t('access_mode_public', { defaultValue: 'Public (No API Key)' }),
+                    },
+                    {
+                      value: 'INHERIT',
+                      label: t('access_mode_inherit', { defaultValue: 'Inherit Global' }),
+                    },
+                    {
+                      value: 'PRIVATE',
+                      label: t('access_mode_private', { defaultValue: 'Require API Key' }),
+                    },
+                  ]}
+                />
+                <Text size="xs" c="dimmed">
+                  {currentAccessMode === 'PUBLIC'
+                    ? t('access_mode_public_desc', {
+                        defaultValue:
+                          'Always accessible without an API key, even if global Public RSS is disabled.',
+                      })
+                    : currentAccessMode === 'PRIVATE'
+                      ? t('access_mode_private_desc', {
+                          defaultValue:
+                            'Always requires a valid API key, even if global Public RSS is enabled.',
+                        })
+                      : t('access_mode_inherit_desc', {
+                          defaultValue:
+                            'Follows the global Public RSS setting in System Settings.',
+                        })}
+                </Text>
+              </Stack>
+            ) : null}
+
+            <Divider />
+
             <Stack gap="xs">
               <Group justify="space-between" align="center">
                 <Group gap="xs">
@@ -148,23 +255,8 @@ const SubscribeModal = ({ opened, onClose, feedType, feedId, feedTitle, isAdmin 
                   <Text size="sm" fw={600}>
                     {t('public_rss_link_title', { defaultValue: 'Public RSS Link (No API Key)' })}
                   </Text>
-                  <Badge color={publicAccessible ? 'green' : 'gray'} size="xs" variant="light">
-                    {info.globalPublicRssEnabled
-                      ? t('public_rss_global_on', { defaultValue: 'Global Public On' })
-                      : info.publicEnabled
-                        ? t('enabled', { defaultValue: 'Enabled' })
-                        : t('disabled', { defaultValue: 'Disabled' })}
-                  </Badge>
+                  {!isAdmin && accessBadge}
                 </Group>
-                {isAdmin && !info.globalPublicRssEnabled ? (
-                  <Switch
-                    size="sm"
-                    checked={Boolean(info.publicEnabled)}
-                    onChange={(event) => togglePublicLink(event.currentTarget.checked)}
-                    disabled={togglingPublic}
-                    label={t('enable', { defaultValue: 'Enable' })}
-                  />
-                ) : null}
               </Group>
 
               <TextInput
@@ -178,7 +270,7 @@ const SubscribeModal = ({ opened, onClose, feedType, feedId, feedTitle, isAdmin 
                       variant="subtle"
                       color={copiedKey === 'public' ? 'green' : 'blue'}
                       onClick={handleOneClickPublicCopy}
-                      loading={togglingPublic}
+                      loading={updatingAccess}
                     >
                       {copiedKey === 'public' ? <IconCheck size={16} /> : <IconCopy size={16} />}
                     </ActionIcon>
@@ -194,7 +286,8 @@ const SubscribeModal = ({ opened, onClose, feedType, feedId, feedTitle, isAdmin 
                       })
                     : isAdmin
                       ? t('public_rss_one_click_hint', {
-                          defaultValue: 'Clicking copy below automatically enables this public link and copies it.',
+                          defaultValue:
+                            'Clicking copy below automatically switches this feed to Public and copies it.',
                         })
                       : t('public_rss_disabled_user_hint', {
                           defaultValue: 'Public link is currently disabled by administrator.',
@@ -205,7 +298,7 @@ const SubscribeModal = ({ opened, onClose, feedType, feedId, feedTitle, isAdmin 
                     size="xs"
                     variant={publicAccessible ? 'light' : 'filled'}
                     leftSection={<IconCopy size={14} />}
-                    loading={togglingPublic}
+                    loading={updatingAccess}
                     onClick={handleOneClickPublicCopy}
                   >
                     {publicAccessible
@@ -249,15 +342,21 @@ const SubscribeModal = ({ opened, onClose, feedType, feedId, feedTitle, isAdmin 
             {pocketCastsFollowUrl ? (
               <>
                 <Divider />
-                <Alert variant="light" color="red" title={t('pocketcasts_quick_open', { defaultValue: 'Pocket Casts (Experimental)' })}>
+                <Alert
+                  variant="light"
+                  color="red"
+                  title={t('pocketcasts_quick_open', { defaultValue: 'Pocket Casts (Experimental)' })}
+                >
                   <Group justify="space-between" align="center">
                     <Text size="xs">
                       {publicAccessible
                         ? t('pocketcasts_public_feed_hint', {
-                            defaultValue: 'Opens this feed directly in Pocket Casts using the Public RSS link.',
+                            defaultValue:
+                              'Opens this feed directly in Pocket Casts using the Public RSS link.',
                           })
                         : t('pocketcasts_private_feed_hint', {
-                            defaultValue: 'Opens in Pocket Casts using your Private RSS link (or enable Public Link above first).',
+                            defaultValue:
+                              'Opens in Pocket Casts using your Private RSS link (or switch to Public above first).',
                           })}
                     </Text>
                     <Button

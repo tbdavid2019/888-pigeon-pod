@@ -137,16 +137,27 @@ public abstract class AbstractFeedService<F extends Feed> {
 
   @Transactional
   public boolean updatePublicLinkEnabled(String feedId, boolean enabled) {
+    updateAccessMode(feedId, enabled ? top.asimov.pigeon.model.enums.RssAccessMode.PUBLIC
+        : top.asimov.pigeon.model.enums.RssAccessMode.INHERIT);
+    return enabled;
+  }
+
+  @Transactional
+  public top.asimov.pigeon.model.enums.RssAccessMode updateAccessMode(String feedId,
+      top.asimov.pigeon.model.enums.RssAccessMode mode) {
     F feed = findFeedById(feedId)
         .orElseThrow(() -> new BusinessException(messageSource()
             .getMessage("feed.not.found", new Object[]{feedId}, LocaleContextHolder.getLocale())));
-    feed.setPublicLinkEnabled(enabled);
+    top.asimov.pigeon.model.enums.RssAccessMode resolved =
+        mode != null ? mode : top.asimov.pigeon.model.enums.RssAccessMode.INHERIT;
+    feed.setAccessMode(resolved.name());
+    feed.setPublicLinkEnabled(resolved == top.asimov.pigeon.model.enums.RssAccessMode.PUBLIC);
     int updated = updateFeed(feed);
     if (updated <= 0) {
       throw new BusinessException(messageSource()
           .getMessage("feed.config.update.failed", null, LocaleContextHolder.getLocale()));
     }
-    return enabled;
+    return resolved;
   }
 
   @Transactional

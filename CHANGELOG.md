@@ -2,6 +2,20 @@
 
 All notable changes to this standalone fork of PigeonPod will be documented in this file.
 
+## [1.33.0] - 2026-12-27
+
+### Added & Improved
+- **Home List View with Full Feed Parameters (`FeedListView.jsx`, `Home/index.jsx`, `ChannelMapper.java`, `PlaylistMapper.java`)**:
+  - Added a persisted `Cards` / `List & Params` view switcher (`localStorage`) plus desktop/mobile search & filter selector (`All`, `Aggregation Feeds`, `Channel`, `Playlist`, `Public (No Key)`, `API Key Required`).
+  - Updated `/api/feed/list` queries (`ChannelMapper.selectChannelsByLastUploadedAt`, `PlaylistMapper.selectPlaylistsByLastPublishedAt`) to return complete feed configuration columns (`downloadType`, `videoQuality`, `videoEncoding`, `audioQuality`, `autoDownloadLimit`, `maximumEpisodes`, keyword/duration/live filters, `subtitleLanguages`, `language`, `ytDlpArgs`, `accessMode`).
+  - Displayed all feed parameters, API key badges, quick RSS subscribe trigger, and mobile-responsive parameter cards directly on the home screen.
+- **Custom Aggregation Feeds / Bundles (`V59__Add_custom_feed_bundles.sql`, `FeedBundleService.java`, `FeedBundleController.java`, `FeedBundleModal.jsx`, `RssService.java`, `RssController.java`, `Feed/index.jsx`)**:
+  - Added named custom aggregation feeds served at `/api/rss/bundle/{idOrSlug}.xml` alongside `/api/rss/all.xml`.
+  - Supported three aggregation modes: `AUTO` (dynamic rules by source, feed type, download type, title include/exclude keywords, and auto-download status so newly added matching feeds join automatically), `MANUAL` (explicit feed selection), and `HYBRID` (auto rules + force include/exclude overrides) with live matched-feed preview and an episode-limit slider (`20–1000`).
+  - Added `/bundle/:id` detail view support with matched feeds summary, rule editing, custom title/language/cover, episode search/sort, and deletion.
+- **Per-Feed & Per-Bundle API Key Access Policy (`RssAccessMode.java`, `RssController.java`, `SubscribeModal.jsx`)**:
+  - Introduced 3-state `accessMode` (`PUBLIC`, `PRIVATE`, `INHERIT`) across channels, playlists, built-in unified `all`, and custom bundles so administrators can allow some feeds without an API key (`PUBLIC`) while strictly enforcing an API key on others (`PRIVATE`) even if global Public RSS is enabled.
+
 ## [1.32.1] - 2026-12-27
 
 ### Added & Improved

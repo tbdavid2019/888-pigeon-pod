@@ -168,4 +168,85 @@ public interface EpisodeMapper extends BaseMapper<Episode> {
       + "WHERE e.download_status = #{status} "
       + "ORDER BY e.created_at DESC")
   Page<Episode> selectEpisodesByStatusWithFeedInfo(Page<Episode> page, @Param("status") String status);
+
+  @Select("""
+      <script>
+      SELECT DISTINCT e.* FROM episode e
+      WHERE e.download_status = 'COMPLETED'
+        AND e.media_file_path IS NOT NULL
+        AND e.media_file_path != ''
+        AND (
+          <if test='channelIds != null and !channelIds.isEmpty()'>
+            e.channel_id IN
+            <foreach item='cid' collection='channelIds' open='(' separator=',' close=')'>
+              #{cid}
+            </foreach>
+          </if>
+          <if test='playlistIds != null and !playlistIds.isEmpty()'>
+            <if test='channelIds != null and !channelIds.isEmpty()'> OR </if>
+            e.id IN (
+              SELECT pe.episode_id FROM playlist_episode pe
+              WHERE pe.playlist_id IN
+              <foreach item='pid' collection='playlistIds' open='(' separator=',' close=')'>
+                #{pid}
+              </foreach>
+            )
+          </if>
+        )
+        <if test='search != null and search != ""'>
+          AND e.title LIKE '%' || #{search} || '%'
+        </if>
+      ORDER BY
+      <choose>
+        <when test='sortOrder == "oldest"'>
+          e.published_at ASC
+        </when>
+        <otherwise>
+          e.published_at DESC
+        </otherwise>
+      </choose>
+      LIMIT #{offset}, #{limit}
+      </script>
+      """)
+  java.util.List<Episode> selectCompletedEpisodesForBundle(
+      @Param("channelIds") java.util.List<String> channelIds,
+      @Param("playlistIds") java.util.List<String> playlistIds,
+      @Param("search") String search,
+      @Param("sortOrder") String sortOrder,
+      @Param("offset") long offset,
+      @Param("limit") long limit);
+
+  @Select("""
+      <script>
+      SELECT COUNT(DISTINCT e.id) FROM episode e
+      WHERE e.download_status = 'COMPLETED'
+        AND e.media_file_path IS NOT NULL
+        AND e.media_file_path != ''
+        AND (
+          <if test='channelIds != null and !channelIds.isEmpty()'>
+            e.channel_id IN
+            <foreach item='cid' collection='channelIds' open='(' separator=',' close=')'>
+              #{cid}
+            </foreach>
+          </if>
+          <if test='playlistIds != null and !playlistIds.isEmpty()'>
+            <if test='channelIds != null and !channelIds.isEmpty()'> OR </if>
+            e.id IN (
+              SELECT pe.episode_id FROM playlist_episode pe
+              WHERE pe.playlist_id IN
+              <foreach item='pid' collection='playlistIds' open='(' separator=',' close=')'>
+                #{pid}
+              </foreach>
+            )
+          </if>
+        )
+        <if test='search != null and search != ""'>
+          AND e.title LIKE '%' || #{search} || '%'
+        </if>
+      </script>
+      """)
+  long countCompletedEpisodesForBundle(
+      @Param("channelIds") java.util.List<String> channelIds,
+      @Param("playlistIds") java.util.List<String> playlistIds,
+      @Param("search") String search);
 }

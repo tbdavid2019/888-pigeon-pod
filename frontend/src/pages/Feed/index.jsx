@@ -44,6 +44,7 @@ import {
   IconHeadphones,
   IconSearch,
   IconShare3,
+  IconSparkles,
 } from '@tabler/icons-react';
 import {
   API,
@@ -58,6 +59,7 @@ import { usePlayer } from '../../context/PlayerContext';
 import { useDateFormat } from '../../hooks/useDateFormat.js';
 import CopyModal from '../../components/CopyModal';
 import EditFeedModal from '../../components/EditFeedModal';
+import FeedBundleModal from '../../components/FeedBundleModal';
 import SubscribeModal from '../../components/SubscribeModal';
 import FeedHeader from '../../components/FeedHeader';
 import { UserContext } from '../../context/User/UserContext.jsx';
@@ -86,7 +88,11 @@ const FeedDetail = () => {
   const isUnified =
     String(type || '').toLowerCase() === 'unified' ||
     String(feedId || '').toLowerCase() === 'all';
+  const isBundle = String(type || '').toLowerCase() === 'bundle';
   const navigate = useNavigate();
+  const [bundleModalOpened, { open: openBundleModal, close: closeBundleModal }] =
+    useDisclosure(false);
+  const [allFeedsForBundle, setAllFeedsForBundle] = useState([]);
   const [feed, setFeed] = useState(null);
   const [episodes, setEpisodes] = useState([]);
   const [currentPage, setCurrentPage] = useState(1);
@@ -189,6 +195,22 @@ const FeedDetail = () => {
       });
       return;
     }
+    if (isBundle) {
+      const res = await API.get(`/api/feed/bundle/detail/${feedId}`);
+      const { code, msg, data } = res.data;
+      if (code !== 200) {
+        showError(msg);
+      } else {
+        setFeed({
+          ...data,
+          type: 'bundle',
+          source: 'PIGEON',
+          coverUrl: '/pigeonpod.svg',
+          autoDownloadEnabled: true,
+        });
+      }
+      return;
+    }
     const res = await API.get(`/api/feed/${type}/detail/${feedId}`);
     const { code, msg, data } = res.data;
     if (code !== 200) {
@@ -196,7 +218,7 @@ const FeedDetail = () => {
     } else {
       setFeed(data);
     }
-  }, [feedId, type, isUnified, t]);
+  }, [feedId, type, isUnified, isBundle, t]);
 
   const fetchEpisodes = useCallback(
     async (page = 1, options = {}) => {
@@ -214,12 +236,16 @@ const FeedDetail = () => {
           page: String(page),
           size: '25',
           sort: sortOrder,
-          filter: isUnified ? 'downloaded' : filterStatus,
+          filter: isUnified || isBundle ? 'downloaded' : filterStatus,
         });
         if (searchQuery.trim()) {
           params.set('search', searchQuery.trim());
         }
-        const endpoint = isUnified ? '/api/episode/completed' : `/api/episode/list/${feedId}`;
+        const endpoint = isUnified
+          ? '/api/episode/completed'
+          : isBundle
+            ? `/api/feed/bundle/episodes/${feedId}`
+            : `/api/episode/list/${feedId}`;
         const res = await API.get(`${endpoint}?${params.toString()}`);
         const { code, msg, data } = res.data;
 
@@ -255,7 +281,7 @@ const FeedDetail = () => {
         }
       }
     },
-    [feedId, filterStatus, searchQuery, sortOrder], // Remove loadingEpisodes dependency
+    [feedId, filterStatus, searchQuery, sortOrder, isUnified, isBundle], // Remove loadingEpisodes dependency
   );
 
   const reloadEpisodes = useCallback(async () => {
@@ -320,13 +346,28 @@ const FeedDetail = () => {
     closeEditConfig();
   };
 
+  const handleOpenBundleEditor = async () => {
+    try {
+      const res = await API.get('/api/feed/list');
+      if (res.data?.code === 200 && Array.isArray(res.data.data)) {
+        setAllFeedsForBundle(res.data.data);
+      }
+    } catch {
+      // Keep existing list
+    }
+    openBundleModal();
+  };
+
   const handleUpdateCustomFeed = async () => {
     if (customCoverFile) {
       const formData = new FormData();
       formData.append('file', customCoverFile);
+      const coverEndpoint = isBundle
+        ? `/api/feed/bundle/${feedId}/cover`
+        : `/api/feed/${type}/${feedId}/cover`;
 
       try {
-        const uploadRes = await API.post(`/api/feed/${type}/${feedId}/cover`, formData, {
+        const uploadRes = await API.post(coverEndpoint, formData, {
           headers: {
             'Content-Type': 'multipart/form-data',
           },
@@ -344,11 +385,17 @@ const FeedDetail = () => {
     }
 
     // Now update the title and language
-    const res = await API.put(`/api/feed/${type}/config/${feedId}`, {
-      ...feed,
-      customTitle: editingTitle,
-      language: editingLanguage || null,
-    });
+    const res = isBundle
+      ? await API.put(`/api/feed/bundle/${feedId}`, {
+          ...feed,
+          title: editingTitle?.trim() || feed?.title,
+          language: editingLanguage || null,
+        })
+      : await API.put(`/api/feed/${type}/config/${feedId}`, {
+          ...feed,
+          customTitle: editingTitle,
+          language: editingLanguage || null,
+        });
 
     const { code, msg } = res.data;
 
@@ -365,7 +412,10 @@ const FeedDetail = () => {
 
   const handleClearCustomCover = async () => {
     try {
-      const res = await API.delete(`/api/feed/${type}/${feedId}/cover`);
+      const coverEndpoint = isBundle
+        ? `/api/feed/bundle/${feedId}/cover`
+        : `/api/feed/${type}/${feedId}/cover`;
+      const res = await API.delete(coverEndpoint);
       if (res.data.code !== 200) {
         showError(res.data.msg || 'Failed to clear custom cover');
         return;
@@ -382,7 +432,10 @@ const FeedDetail = () => {
 
   const deleteFeed = async () => {
     setDeleting(true);
-    const response = await API.delete(`/api/feed/${type}/delete/${feedId}`);
+    const deleteEndpoint = isBundle
+      ? `/api/feed/bundle/${feedId}`
+      : `/api/feed/${type}/delete/${feedId}`;
+    const response = await API.delete(deleteEndpoint);
     const { code, msg } = response.data;
 
     if (code !== 200) {
@@ -608,7 +661,7 @@ const FeedDetail = () => {
     if (!feed) {
       return;
     }
-    setEditingTitle(feed.customTitle || '');
+    setEditingTitle(isBundle ? (feed.title || '') : (feed.customTitle || ''));
     setEditingLanguage(feed.language || '');
     openCustomizeFeedModal();
   };
@@ -897,7 +950,7 @@ const FeedDetail = () => {
           w={90}
           style={{ flexShrink: 0 }}
         />
-        {!isUnified && (
+        {!isUnified && !isBundle && (
           <Select
             size="xs"
             value={filterStatus}
@@ -942,7 +995,7 @@ const FeedDetail = () => {
         allowDeselect={false}
         w={100}
       />
-      {!isUnified && (
+      {!isUnified && !isBundle && (
         <Select
           size="xs"
           value={filterStatus}
@@ -987,7 +1040,17 @@ const FeedDetail = () => {
       onClick: handleSubscribe,
     },
     isAdmin &&
-      !isUnified && {
+      isBundle && {
+        key: 'edit-bundle',
+        label: t('edit_bundle_rules', { defaultValue: 'Edit Rules' }),
+        color: 'violet',
+        leftSection: <IconSparkles size={16} />,
+        sizeMobile: 'compact-xs',
+        onClick: handleOpenBundleEditor,
+      },
+    isAdmin &&
+      !isUnified &&
+      !isBundle && {
         key: 'config',
         label: t('config'),
         color: 'orange',
@@ -997,6 +1060,7 @@ const FeedDetail = () => {
       },
     isAdmin &&
       !isUnified &&
+      !isBundle &&
       !isSingleVideoPlaylist && {
         key: 'batch-download',
         label: t('batch_download', { defaultValue: 'Batch download' }),
@@ -1032,13 +1096,27 @@ const FeedDetail = () => {
       <FeedHeader
         feed={feed}
         isSmallScreen={isSmallScreen}
-        onRefresh={isUnified || !isAdmin || isSingleVideoPlaylist ? null : handleRefresh}
+        onRefresh={isUnified || isBundle || !isAdmin || isSingleVideoPlaylist ? null : handleRefresh}
         refreshLoading={isSingleVideoPlaylist ? false : refreshing}
         onConfirmDelete={isUnified || !isAdmin ? null : openConfirmDeleteFeed}
         onEditAppearance={!isAdmin ? null : handleEditAppearance}
         actions={headerActions}
         footerRight={actionSection}
       />
+
+      {isBundle && Array.isArray(feed?.matchedFeedTitles) ? (
+        <Group gap={6} mb="md" wrap="wrap">
+          <Badge size="sm" color="violet" variant="light">
+            {feed.mode || 'AUTO'} · {feed.matchedFeedCount ?? feed.matchedFeedTitles.length}{' '}
+            {t('feeds_unit', { defaultValue: 'feeds' })}
+          </Badge>
+          {feed.matchedFeedTitles.map((title) => (
+            <Badge key={title} size="sm" variant="outline" color="gray">
+              {title}
+            </Badge>
+          ))}
+        </Group>
+      ) : null}
 
       {/* Episodes Section */}
       <Box>
@@ -1581,10 +1659,23 @@ const FeedDetail = () => {
       <SubscribeModal
         opened={subscribeModalOpened}
         onClose={closeSubscribeModal}
-        feedType={isUnified ? 'unified' : type}
+        feedType={isUnified ? 'unified' : isBundle ? 'bundle' : type}
         feedId={isUnified ? 'all' : feed?.id}
         feedTitle={feed?.customTitle || feed?.title}
         isAdmin={isAdmin}
+      />
+
+      <FeedBundleModal
+        opened={bundleModalOpened}
+        onClose={closeBundleModal}
+        bundle={isBundle ? feed : null}
+        feeds={allFeedsForBundle}
+        onSaved={() => {
+          reloadFeedAndEpisodes().then();
+        }}
+        onDeleted={() => {
+          navigate('/');
+        }}
       />
 
       {/* Copy Modal for manual copy */}

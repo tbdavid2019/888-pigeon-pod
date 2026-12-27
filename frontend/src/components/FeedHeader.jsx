@@ -50,21 +50,26 @@ const FeedHeader = ({
   }
 
   const isUnified = feed?.type && String(feed.type).toLowerCase() === 'unified';
+  const isBundle = feed?.type && String(feed.type).toLowerCase() === 'bundle';
   const isPlaylist = feed?.type && String(feed.type).toLowerCase() === 'playlist';
   const feedTypeKey = isUnified
     ? 'feed_type_unified'
-    : isPlaylist
-    ? 'feed_type_playlist'
-    : 'feed_type_channel';
-  const feedTypeLabel = t(feedTypeKey);
+    : isBundle
+      ? 'feed_type_bundle'
+      : isPlaylist
+        ? 'feed_type_playlist'
+        : 'feed_type_channel';
+  const feedTypeLabel = t(feedTypeKey, { defaultValue: isBundle ? 'Bundle' : undefined });
   const badgeGradient = isUnified
     ? { from: 'indigo', to: 'cyan', deg: 90 }
-    : isPlaylist
-    ? { from: 'green', to: 'lime', deg: 90 }
-    : { from: 'yellow', to: 'orange', deg: 90 };
+    : isBundle
+      ? { from: 'violet', to: 'blue', deg: 90 }
+      : isPlaylist
+        ? { from: 'green', to: 'lime', deg: 90 }
+        : { from: 'yellow', to: 'orange', deg: 90 };
   const normalizedSource = String(feed?.source || 'YOUTUBE').toUpperCase();
   const isBilibiliSource = normalizedSource === 'BILIBILI';
-  const isPigeonSource = isUnified || normalizedSource === 'PIGEON';
+  const isPigeonSource = isUnified || isBundle || normalizedSource === 'PIGEON';
   const sourceColor = isBilibiliSource ? '#0387bd' : '#ff0034';
   const isAutoDownloadEnabled = feed?.autoDownloadEnabled !== false;
   const pausedTooltip = t('auto_download_paused_tooltip');
@@ -106,7 +111,7 @@ const FeedHeader = ({
         imageProps={{
           referrerPolicy: 'no-referrer',
           style:
-            isUnified && !feed.customCoverUrl
+            (isUnified || isBundle) && !feed.customCoverUrl
               ? {
                   objectFit: 'contain',
                   padding: isSmallScreen ? 12 : 24,

@@ -160,7 +160,21 @@ public class PlaylistService extends AbstractFeedService<Playlist> {
 
   public boolean isPublicLinkEnabled(String playlistId) {
     Playlist playlist = playlistMapper.selectById(playlistId);
-    return playlist != null && Boolean.TRUE.equals(playlist.getPublicLinkEnabled());
+    return playlist != null && (Boolean.TRUE.equals(playlist.getPublicLinkEnabled())
+        || top.asimov.pigeon.model.enums.RssAccessMode.PUBLIC == resolveAccessMode(playlist));
+  }
+
+  public top.asimov.pigeon.model.enums.RssAccessMode resolveAccessMode(String playlistId) {
+    Playlist playlist = playlistMapper.selectById(playlistId);
+    return resolveAccessMode(playlist);
+  }
+
+  public top.asimov.pigeon.model.enums.RssAccessMode resolveAccessMode(Playlist playlist) {
+    if (playlist == null) {
+      return top.asimov.pigeon.model.enums.RssAccessMode.INHERIT;
+    }
+    return top.asimov.pigeon.model.enums.RssAccessMode.resolve(
+        playlist.getAccessMode(), playlist.getPublicLinkEnabled());
   }
 
   @Override

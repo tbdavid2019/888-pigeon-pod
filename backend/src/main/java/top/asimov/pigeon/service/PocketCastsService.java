@@ -199,8 +199,10 @@ public class PocketCastsService {
       FeedType feedType = feedService.resolveType(feedTypeRaw);
       subInfo = feedService.getSubscribeInfo(feedType, feedId);
     }
-    boolean canUsePublic = Boolean.TRUE.equals(subInfo.get("publicEnabled"))
-        || Boolean.TRUE.equals(subInfo.get("globalPublicRssEnabled"));
+    boolean canUsePublic = subInfo.containsKey("effectivePublic")
+        ? Boolean.TRUE.equals(subInfo.get("effectivePublic"))
+        : (Boolean.TRUE.equals(subInfo.get("publicEnabled"))
+            || Boolean.TRUE.equals(subInfo.get("globalPublicRssEnabled")));
     String rssUrl = (preferPublic && canUsePublic)
         ? asText(subInfo.get("publicUrl"))
         : asText(subInfo.get("privateUrl"));
