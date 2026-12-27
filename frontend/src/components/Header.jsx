@@ -64,7 +64,7 @@ function Header() {
         <Group gap="xs" mr={10} onClick={() => navigate('/')} style={{ cursor: 'pointer' }}>
           <Image src={logo} w={38} referrerPolicy="no-referrer"></Image>
           <Text fw={800} size="sm" style={{ letterSpacing: '-0.02em', color: 'var(--d8-header-ink)' }}>
-            PigeonPod
+            {t('header_title')}
           </Text>
         </Group>
         <Group>

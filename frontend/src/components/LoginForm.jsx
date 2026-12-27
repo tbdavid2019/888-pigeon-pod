@@ -180,7 +180,7 @@ const LoginForm = () => {
       <Container pt="150px" size="xs">
         <Group justify="center">
           <Image src={logo} w={60} referrerPolicy="no-referrer"></Image>
-          <Title>{t('header_title')}</Title>
+          <Title order={2} ta="center">{t('header_title')}</Title>
         </Group>
         <Paper p="xl" withBorder mt="md">
           {t('loading')}...
@@ -193,7 +193,7 @@ const LoginForm = () => {
     <Container pt="150px" size="xs">
       <Group justify="center">
         <Image src={logo} w={60} referrerPolicy="no-referrer"></Image>
-        <Title>{t('header_title')}</Title>
+        <Title order={2} ta="center">{t('header_title')}</Title>
       </Group>
       <Paper p="xl" withBorder mt="md">
         <form onSubmit={loginForm.onSubmit(login)}>

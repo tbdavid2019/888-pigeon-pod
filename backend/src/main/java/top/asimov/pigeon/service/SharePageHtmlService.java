@@ -35,7 +35,7 @@ public class SharePageHtmlService {
     }
 
     String unavailableMessage = publicEpisodeService.localizeUnavailableMessage();
-    String pageTitle = episode == null ? unavailableMessage + " | PigeonPod"
+    String pageTitle = episode == null ? unavailableMessage + " | 888PigeonPod 鴿子收音機"
         : buildPageTitle(episode.getTitle());
     String description = episode == null ? unavailableMessage
         : summarizeDescription(episode.getDescription(), episode.getTitle());
@@ -50,18 +50,18 @@ public class SharePageHtmlService {
 
   private String buildPageTitle(String episodeTitle) {
     if (!StringUtils.hasText(episodeTitle)) {
-      return "PigeonPod";
+      return "888PigeonPod 鴿子收音機";
     }
-    return episodeTitle.trim() + " | PigeonPod";
+    return episodeTitle.trim() + " | 888PigeonPod 鴿子收音機";
   }
 
   private String summarizeDescription(String description, String title) {
     String normalized = normalizeWhitespace(stripHtml(description));
     if (!StringUtils.hasText(normalized)) {
       if (StringUtils.hasText(title)) {
-        return "Listen to " + title.trim() + " on PigeonPod";
+        return "Listen to " + title.trim() + " on 888PigeonPod 鴿子收音機";
       }
-      return "Listen on PigeonPod";
+      return "Listen on 888PigeonPod 鴿子收音機";
     }
     if (normalized.length() <= DESCRIPTION_LENGTH) {
       return normalized;
@@ -101,10 +101,10 @@ public class SharePageHtmlService {
 
     String metaBlock = """
         <meta name="description" content="%s" />
-        <meta name="application-name" content="PigeonPod" />
-        <meta name="generator" content="PigeonPod · https://github.com/tbdavid2019/888-pigeon-pod" />
+        <meta name="application-name" content="888PigeonPod 鴿子收音機" />
+        <meta name="generator" content="888PigeonPod 鴿子收音機 · https://github.com/tbdavid2019/888-pigeon-pod" />
         <meta property="og:type" content="website" />
-        <meta property="og:site_name" content="PigeonPod" />
+        <meta property="og:site_name" content="888PigeonPod 鴿子收音機" />
         <meta property="og:title" content="%s" />
         <meta property="og:description" content="%s" />
         <meta property="og:image" content="%s" />
@@ -184,7 +184,7 @@ public class SharePageHtmlService {
           <head>
             <meta charset="UTF-8" />
             <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-            <title>PigeonPod</title>
+            <title>888PigeonPod 鴿子收音機</title>
           </head>
           <body>
             <div id="root"></div>

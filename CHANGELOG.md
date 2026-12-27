@@ -7,6 +7,7 @@ Detailed bilingual release notes per version are also maintained under [`dev-doc
 
 | Version | Date | Highlights | Release Notes |
 | --- | --- | --- | --- |
+| **v1.37.2** | 2026-12-28 | Rebrand title to **888PigeonPod 鴿子收音機** across UI/HTML/share metadata and replace app icon with custom `david888.com`-styled pigeon-radio SVG badge | [v1.37.2](dev-docs/release-notes/v1.37.2_2026-12-28.md) |
 | **v1.37.1** | 2026-12-28 | `david888.com` visual theme (Saffron Gold `#FFB010`, Deep Blue `#17324D`, Warm Cream `#FFF0CC` / Ocean Navy `#0C1927` dark mode) + `JetBrains Mono` & `Noto Sans TC` typography | [v1.37.1](dev-docs/release-notes/v1.37.1_2026-12-28.md) |
 | **v1.37.0** | 2026-12-27 | Built-in Streamable HTTP MCP Server (`/mcp`), dynamic `SKILL.md` / `llms.txt` discovery, API Key Bearer/Header auth across all REST endpoints, partial `PATCH` feed config, Pocket Casts SSO Web JWT Token login | [v1.37.0](dev-docs/release-notes/v1.37.0_2026-12-27.md) |
 | **v1.36.0** | 2026-12-27 | AI Global Taxonomy Discovery (scan full subscription catalog before tagging), async 3-worker Full Scan with live progress bar, zero-friction Save & Scan actions | [v1.36.0](dev-docs/release-notes/v1.36.0_2026-12-27.md) |
@@ -20,6 +21,14 @@ Detailed bilingual release notes per version are also maintained under [`dev-doc
 | **v1.31.0** | 2026-10-09 | Upstream baseline release (`aizhimou/pigeon-pod`) | [v1.31.0](dev-docs/release-notes/v1.31.0_2026-10-09.md) |
 
 ---
+
+## [1.37.2] - 2026-12-28
+
+### Changed & Branded
+- **Brand Title (`index.html`, `Header.jsx`, `LoginForm.jsx`, `locales/*.json`, `SharePageHtmlService.java`)**:
+  - Updated application title, navbar brand text, login title, and shared episode OpenGraph metadata to **`888PigeonPod 鴿子收音機`**.
+- **Custom Pigeon-Radio SVG Icon (`frontend/public/pigeonpod.svg`, `frontend/src/assets/pigeonpod.svg`)**:
+  - Replaced the original pigeon icon with a custom vector emblem designed in the `david888.com` palette (`#17324D` deep navy chassis, `#FFB010` saffron frame & radio headphones, `#FFF9E8` warm cream pigeon, radio broadcast arcs, tuning dial, and `888` frequency pill).
 
 ## [1.37.1] - 2026-12-28
 
