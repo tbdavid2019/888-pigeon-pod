@@ -15,6 +15,11 @@
 > - **Customizable Podcast Description Footer**: Configure an optional footer (e.g. `david888.com PigeonPod Host 提供`) appended to Channel/Playlist/Unified RSS and/or Episode descriptions.
 > - **yt-dlp Update Check & Auto-Update Schedule**: Check latest stable/nightly versions from PyPI and configure automated scheduled updates with a customizable interval slider.
 > - **Pocket Casts Integration (Experimental)**: Connect your Pocket Casts account via unofficial webplayer APIs (inspired by [madisonrickert/pocketcasts-api](https://github.com/madisonrickert/pocketcasts-api)), view stats/subscriptions/episodes, discover/subscribe, and open PigeonPod feeds directly in Pocket Casts.
+> - **Home List/Parameters View & Custom Aggregation Bundles (`v1.33.0`)**: Switch between Card Grid and full-parameter List views; create dynamic (`AUTO`), manual, or hybrid Aggregation Feeds (`/api/rss/bundle/{idOrSlug}.xml`) with per-feed/per-bundle `PUBLIC` / `PRIVATE` / `INHERIT` API key policies.
+> - **Enhanced Frosted-Glass Podcast Player (`v1.34.0`)**: Redesigned bottom player modeled after `podcast.david888.com` with `0.5×–2.5×` speed presets & slider, configurable `5s–30s` skip forward/backward, per-episode resume progress, and `?t=` timestamp sharing.
+> - **Closed-Set LLM Tagging & AI Summary Helper (`v1.35.0`)**: Connect any OpenAI-compatible provider (preset for `https://llm.glsoft.ai/v1` `group/lite`, OpenAI, Ollama) to classify channels strictly within a pre-defined closed tag pool (`feed_tag`) and generate concise channel/episode summaries; custom bundles can match feeds by tags.
+>
+> Full version history: see [CHANGELOG.md](CHANGELOG.md) and [`dev-docs/release-notes/`](dev-docs/release-notes/).
 
 <div align="center">
 

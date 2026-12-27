@@ -15,6 +15,11 @@
 > - **Podcast 描述 Footer 自定义标示**：可在系统设置编辑页脚标示（如 `david888.com PigeonPod Host 提供`），并选择附加到频道或单集描述末尾。
 > - **yt-dlp 更新检查与定时自动更新**：支持实时检查 PyPI 最新 `stable` / `nightly` 版本，并通过时间间隔滑块配置定时自动更新。
 > - **Pocket Casts 集成（实验性）**：参考 [madisonrickert/pocketcasts-api](https://github.com/madisonrickert/pocketcasts-api) 实现，支持连接账号查看订阅/收听统计/单集进度、加星与标记已播、搜索发现，以及一键跳转 Pocket Casts 订阅 PigeonPod 频道。
+> - **列表参数视图与自定义聚合源（`v1.33.0`）**：支持卡片 / 列表参数双视图切换，可创建自动规则、手动或混合模式自定义聚合源（`/api/rss/bundle/*.xml`），并可按源单独设置是否需要 API Key。
+> - **播客播放器全面增强（`v1.34.0`）**：参考 `podcast.david888.com` 重构底部毛玻璃播放器，提供 `0.5×–2.5×` 倍速调节、可调步长快进/后退、断点续播与时间点分享（`?t=`）。
+> - **LLM 封闭词库打标与摘要辅助（`v1.35.0`）**：支持自定义 OpenAI 兼容服务商（内置 `https://llm.glsoft.ai/v1` `group/lite` 一键配置）、预定义封闭标签库防随机断词、聚合源按标签匹配与 AI 摘要生成。
+>
+> 完整更新历史请见 [CHANGELOG.md](CHANGELOG.md) 与 [`dev-docs/release-notes/`](dev-docs/release-notes/)。
 
 <div align="center">
 

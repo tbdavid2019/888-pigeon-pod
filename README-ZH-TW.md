@@ -15,6 +15,11 @@
 > - **Podcast 描述 Footer 自訂標示**：可在系統設定編輯頁尾標示（如 `david888.com PigeonPod Host 提供`），並選擇附加到頻道或單集描述結尾。
 > - **yt-dlp 更新檢查與定時自動更新**：支援即時檢查 PyPI 最新 `stable`／`nightly` 版本，並透過時間間隔滑桿設定定時自動更新。
 > - **Pocket Casts 整合（實驗性）**：參考 [madisonrickert/pocketcasts-api](https://github.com/madisonrickert/pocketcasts-api) 實作，支援連線帳號查看訂閱／收聽統計／單集進度、加星與標記已播、搜尋探索，以及一鍵跳轉 Pocket Casts 訂閱 PigeonPod 頻道。
+> - **列表參數檢視與自訂整合源（`v1.33.0`）**：支援卡片／列表參數雙檢視切換，可建立自動規則、手動或混合模式自訂整合源（`/api/rss/bundle/*.xml`），並可針對每個源獨立設定是否需要 API Key。
+> - **播客播放器全面升級（`v1.34.0`）**：參考 `podcast.david888.com` 重新設計底部毛玻璃播放器，提供 `0.5×–2.5×` 倍數調整、可調秒數快轉／倒轉、斷點續播與時間戳記分享（`?t=`）。
+> - **LLM 封閉詞庫標籤與摘要輔助（`v1.35.0`）**：支援自訂 OpenAI 相容供應商（內建 `https://llm.glsoft.ai/v1` `group/lite` 快速帶入）、預定義封閉標籤庫避免變成隨意字詞截取器、整合源依標籤自動納入與頻道／單集 AI 摘要。
+>
+> 完整版本歷程與日期請參閱 [CHANGELOG.md](CHANGELOG.md) 與 [`dev-docs/release-notes/`](dev-docs/release-notes/)。
 
 <div align="center">
 
@@ -22,12 +27,12 @@
 </div>
 
 > [!NOTE]
-> 详细使用文档目前统一维护在英文 GitHub Wiki 中。
-> 本简体中文 README 只作为轻量项目入口，内容可能落后于最新英文文档。
+> 詳細使用文件目前統一維護在英文 GitHub Wiki 與 [CHANGELOG.md](CHANGELOG.md) 中。
+> 本繁體中文 README 作為快速專案入口。
 
 ## PigeonPod 是什麼
 
-PigeonPod 是一个面向技术用户的自托管项目，可以把 YouTube 频道、YouTube 播放列表和 Bilibili 内容转换成可订阅的播客 RSS，并按你的规则自动同步、下载和管理节目。
+PigeonPod 是一個面向進階使用者的自託管專案，可以把 YouTube 頻道、YouTube 播放清單與 Bilibili 內容轉換成標準播客 RSS，並依你的規則自動同步、下載與管理節目。
 
 它更适合这类用户：
 

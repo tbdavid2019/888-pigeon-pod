@@ -1,6 +1,21 @@
 # Changelog
 
-All notable changes to this standalone fork of PigeonPod will be documented in this file.
+All notable changes to this standalone fork of PigeonPod (`tbdavid2019/888-pigeon-pod`) are documented in this file.
+Detailed bilingual release notes per version are also maintained under [`dev-docs/release-notes/`](dev-docs/release-notes/).
+
+## Release Index / 版本總覽
+
+| Version | Date | Highlights | Release Notes |
+| --- | --- | --- | --- |
+| **v1.35.0** | 2026-12-27 | Configurable OpenAI-compatible LLM (`llm.glsoft.ai/v1` `group/lite` preset & custom providers), closed-vocabulary pre-defined `feed_tag` taxonomy, tag-filtered bundles, feed/episode AI summaries | [v1.35.0](dev-docs/release-notes/v1.35.0_2026-12-27.md) |
+| **v1.34.0** | 2026-12-27 | Frosted-glass bottom player modeled after `podcast.david888.com` with `0.5×–2.5×` speed popover/slider, `5s–30s` skip forward/backward, resume progress, `?t=` share links | [v1.34.0](dev-docs/release-notes/v1.34.0_2026-12-27.md) |
+| **v1.33.0** | 2026-12-27 | Home Cards / List & Parameters switcher, custom dynamic/manual/hybrid Aggregation Bundles (`/api/rss/bundle/*.xml`), 3-state per-feed API key policy (`PUBLIC`/`PRIVATE`/`INHERIT`) | [v1.33.0](dev-docs/release-notes/v1.33.0_2026-12-27.md) |
+| **v1.32.1** | 2026-12-27 | Traditional Chinese (`zh-TW`) UI, Node.js 24 Docker build, Passkey UI visibility, repo/GHCR rename (`888-pigeon-pod`), SPA `no-store` cache headers | [v1.32.1](dev-docs/release-notes/v1.32.1_2026-12-27.md) |
+| **v1.32.0** | 2026-12-27 | Public RSS links (no API key option), Passkey (WebAuthn) login, Podcast description footer, `yt-dlp` update check & schedule, experimental Pocket Casts integration | [v1.32.0](dev-docs/release-notes/v1.32.0_2026-12-27.md) |
+| **v1.31.1** | 2026-12-27 | Exact YouTube `@handle` resolution via `channels.list` `forHandle` (fixes `404 playlistNotFound` & reduces quota from 101 to 1) | [v1.31.1](dev-docs/release-notes/v1.31.1_2026-12-27.md) |
+| **v1.31.0** | 2026-10-09 | Upstream baseline release (`aizhimou/pigeon-pod`) | [v1.31.0](dev-docs/release-notes/v1.31.0_2026-10-09.md) |
+
+---
 
 ## [1.35.0] - 2026-12-27
 
