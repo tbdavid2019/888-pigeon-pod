@@ -24,6 +24,9 @@ Detailed bilingual release notes per version are also maintained under [`dev-doc
 - **Login Page White-Screen Crash (`frontend/src/components/LoginForm.jsx`)**:
   - Moved `loginWithPasskey` out of `useEffect` into the component body so `/login` and `/login?expired=true` render normally without throwing `ReferenceError: loginWithPasskey is not defined`.
   - Added `IconFingerprint` to the Passkey sign-in button on `/login`.
+- **Bundle Builder Modal & Updated Screenshots (`FeedBundleModal.jsx`, `README*.md`, `.github/docs-assets/`)**:
+  - Placed the 3-way `API Key Policy` segmented control on its own full-width row in `FeedBundleModal.jsx` so option labels never truncate.
+  - Replaced legacy 2025 screenshots with fresh 2026 Retina captures showcasing Card Grid, List & Parameters View, Custom Aggregation Bundles, `podcast.david888.com`-style Frosted-Glass Player, LLM Provider Settings, and Passkey Login across `README.md`, `README-ZH.md`, and `README-ZH-TW.md`.
 
 ## [1.35.0] - 2026-12-27
 

@@ -28,14 +28,34 @@
 
 ## Screenshots
 
-![index-dark&light](.github/docs-assets/home-27-11-2025.png)
+![Home — Card Grid with Bundles, Closed Tags & Access Badges](.github/docs-assets/home-cards-2026.png)
 <div align="center">
-  <p style="color: gray">Channel list</p>
+  <p style="color: gray">Home — Card Grid with Custom Aggregation Bundles, Closed-Set Topic Tags & Public/API-Key Badges</p>
 </div>
 
-![detail-dark&light](.github/docs-assets/feed-27-11-2025.png)
+![Home — List & Parameters View](.github/docs-assets/home-list-params-2026.png)
 <div align="center">
-  <p style="color: gray">Channel detail</p>
+  <p style="color: gray">Home — List & Parameters View (Format, Automation Limits, Keyword/Duration Filters & Access Policy)</p>
+</div>
+
+![Channel Detail & Frosted-Glass Bottom Player](.github/docs-assets/feed-detail-player-2026.png)
+<div align="center">
+  <p style="color: gray">Channel Detail — AI Tags/Summary Helpers & Frosted-Glass Player (0.5×–2.5× Speed Popover, Skip Interval & Timestamp Share)</p>
+</div>
+
+![Custom Aggregation Feed Builder](.github/docs-assets/bundle-builder-2026.png)
+<div align="center">
+  <p style="color: gray">Custom Aggregation Feed Builder (Auto / Manual / Hybrid Rules, Topic Tag Matching & Per-Bundle API Key Policy)</p>
+</div>
+
+![LLM Provider & Passkey Login](.github/docs-assets/llm-settings-2026.png)
+<div align="center">
+  <p style="color: gray">OpenAI-Compatible LLM Provider Settings (Custom Endpoint / GLSoft Lite Preset)</p>
+</div>
+
+![Passkey WebAuthn Login](.github/docs-assets/login-passkey-2026.png)
+<div align="center">
+  <p style="color: gray">Sign-in Page with Passwordless Passkey (WebAuthn)</p>
 </div>
 
 ## Core Features

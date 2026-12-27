@@ -27,8 +27,17 @@
 </div>
 
 > [!NOTE]
-> 详细使用文档目前统一维护在英文 GitHub Wiki 中。
-> 本简体中文 README 只作为轻量项目入口，内容可能落后于最新英文文档。
+> 详细使用文档目前统一维护在英文 GitHub Wiki 与 [CHANGELOG.md](CHANGELOG.md) 中。
+> 本简体中文 README 只作为轻量项目入口。
+
+## 界面预览
+
+![首页卡片视图](.github/docs-assets/home-cards-2026.png)
+![首页列表与参数视图](.github/docs-assets/home-list-params-2026.png)
+![频道详情与倍速播放器](.github/docs-assets/feed-detail-player-2026.png)
+![自定义聚合源配置](.github/docs-assets/bundle-builder-2026.png)
+![LLM 服务商与封闭标签配置](.github/docs-assets/llm-settings-2026.png)
+![Passkey 无密码登录](.github/docs-assets/login-passkey-2026.png)
 
 ## PigeonPod 是什么
 

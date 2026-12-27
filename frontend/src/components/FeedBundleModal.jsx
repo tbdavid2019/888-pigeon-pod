@@ -262,42 +262,41 @@ const FeedBundleModal = ({
           onChange={(e) => setForm({ ...form, description: e.currentTarget.value })}
         />
 
-        <Group grow align="flex-start">
-          <Select
-            label={t('podcast_language')}
-            placeholder={t('select_podcast_language')}
-            data={PODCAST_LANGUAGE_OPTIONS}
-            value={form.language || ''}
-            onChange={(val) => setForm({ ...form, language: val || '' })}
-            searchable
-            clearable
+        <Select
+          label={t('podcast_language')}
+          placeholder={t('select_podcast_language')}
+          data={PODCAST_LANGUAGE_OPTIONS}
+          value={form.language || ''}
+          onChange={(val) => setForm({ ...form, language: val || '' })}
+          searchable
+          clearable
+        />
+
+        <Box>
+          <Text size="sm" fw={500} mb={4}>
+            {t('rss_access_policy_title', { defaultValue: 'API Key Policy' })}
+          </Text>
+          <SegmentedControl
+            fullWidth
+            size="xs"
+            value={form.accessMode}
+            onChange={(val) => setForm({ ...form, accessMode: val })}
+            data={[
+              {
+                value: 'PUBLIC',
+                label: t('access_mode_public_short', { defaultValue: 'Public (No Key)' }),
+              },
+              {
+                value: 'INHERIT',
+                label: t('access_mode_inherit', { defaultValue: 'Inherit Global' }),
+              },
+              {
+                value: 'PRIVATE',
+                label: t('access_mode_private_short', { defaultValue: 'API Key Required' }),
+              },
+            ]}
           />
-          <Box>
-            <Text size="sm" fw={500} mb={4}>
-              {t('rss_access_policy_title', { defaultValue: 'API Key Policy' })}
-            </Text>
-            <SegmentedControl
-              fullWidth
-              size="xs"
-              value={form.accessMode}
-              onChange={(val) => setForm({ ...form, accessMode: val })}
-              data={[
-                {
-                  value: 'PUBLIC',
-                  label: t('access_mode_public_short', { defaultValue: 'Public (No Key)' }),
-                },
-                {
-                  value: 'INHERIT',
-                  label: t('access_mode_inherit', { defaultValue: 'Inherit' }),
-                },
-                {
-                  value: 'PRIVATE',
-                  label: t('access_mode_private_short', { defaultValue: 'API Key' }),
-                },
-              ]}
-            />
-          </Box>
-        </Group>
+        </Box>
 
         <Box>
           <Group justify="space-between" mb={4}>
