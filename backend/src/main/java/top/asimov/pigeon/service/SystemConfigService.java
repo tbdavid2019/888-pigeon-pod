@@ -246,6 +246,38 @@ public class SystemConfigService {
     systemConfigMapper.updateById(config);
   }
 
+  @Transactional
+  public SystemConfig updateLlmSettings(Boolean enabled, String baseUrl, String apiKey,
+      Boolean hasApiKey, String model, Boolean autoTagEnabled, Boolean autoSummaryEnabled,
+      Integer maxTagsPerFeed) {
+    SystemConfig config = ensureExists();
+    if (enabled != null) {
+      config.setLlmEnabled(enabled);
+    }
+    config.setLlmBaseUrl(StringUtils.hasText(baseUrl) ? baseUrl.trim() : null);
+    if (apiKey != null) {
+      if (StringUtils.hasText(apiKey)) {
+        config.setLlmApiKey(apiKey.trim());
+      } else if (!Boolean.TRUE.equals(hasApiKey)) {
+        config.setLlmApiKey(null);
+      }
+    }
+    config.setLlmModel(StringUtils.hasText(model) ? model.trim() : null);
+    if (autoTagEnabled != null) {
+      config.setLlmAutoTagEnabled(autoTagEnabled);
+    }
+    if (autoSummaryEnabled != null) {
+      config.setLlmAutoSummaryEnabled(autoSummaryEnabled);
+    }
+    if (maxTagsPerFeed != null) {
+      config.setLlmMaxTagsPerFeed(Math.max(1, Math.min(8, maxTagsPerFeed)));
+    }
+    config.setUpdatedAt(LocalDateTime.now());
+    normalizeDefaults(config);
+    systemConfigMapper.updateById(config);
+    return getCurrentConfig();
+  }
+
   @Transactional(readOnly = true)
   public String requireBaseUrl() {
     String baseUrl = normalizeBaseUrl(getCurrentConfig().getBaseUrl());
@@ -317,6 +349,18 @@ public class SystemConfigService {
     }
     if (config.getYtDlpAutoUpdateIntervalHours() == null || config.getYtDlpAutoUpdateIntervalHours() <= 0) {
       config.setYtDlpAutoUpdateIntervalHours(24);
+    }
+    if (config.getLlmEnabled() == null) {
+      config.setLlmEnabled(false);
+    }
+    if (config.getLlmAutoTagEnabled() == null) {
+      config.setLlmAutoTagEnabled(false);
+    }
+    if (config.getLlmAutoSummaryEnabled() == null) {
+      config.setLlmAutoSummaryEnabled(false);
+    }
+    if (config.getLlmMaxTagsPerFeed() == null || config.getLlmMaxTagsPerFeed() <= 0) {
+      config.setLlmMaxTagsPerFeed(3);
     }
     if (config.getSslEnabled() == null) {
       config.setSslEnabled(false);

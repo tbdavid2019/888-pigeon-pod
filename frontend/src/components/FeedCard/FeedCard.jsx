@@ -6,6 +6,7 @@ import {
   AspectRatio,
   Image,
   Badge,
+  Group,
   Text,
   Tooltip,
   ThemeIcon,
@@ -181,6 +182,15 @@ const FeedCard = ({ feed, onClick, dimmed = false, withTooltip = false, tooltipL
               })
             : `${formatDateWithPattern(feed.lastPublishedAt, dateFormat)} ${t('updated')}`}
       </Text>
+      {Array.isArray(feed?.tags) && feed.tags.length > 0 ? (
+        <Group gap={4} mt={4} wrap="nowrap" style={{ overflow: 'hidden' }}>
+          {feed.tags.slice(0, 2).map((tag) => (
+            <Badge key={tag.id} size="xs" variant="light" color={tag.color || 'indigo'}>
+              {tag.name}
+            </Badge>
+          ))}
+        </Group>
+      ) : null}
     </Card>
   );
 

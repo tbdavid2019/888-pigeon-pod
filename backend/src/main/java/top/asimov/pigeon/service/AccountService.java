@@ -848,6 +848,8 @@ public class AccountService {
     config.setS3SecretKey(null);
     config.setHasProxyPassword(StringUtils.hasText(config.getProxyPassword()));
     config.setProxyPassword(null);
+    config.setHasLlmApiKey(StringUtils.hasText(config.getLlmApiKey()));
+    config.setLlmApiKey(null);
     return config;
   }
 

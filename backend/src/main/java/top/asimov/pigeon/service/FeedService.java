@@ -40,11 +40,13 @@ public class FeedService {
   private final AccountService accountService;
   private final AppBaseUrlResolver appBaseUrlResolver;
   private final SystemConfigService systemConfigService;
+  private final FeedTagService feedTagService;
 
   public FeedService(ChannelService channelService, PlaylistService playlistService,
       MessageSource messageSource, MediaService mediaService, ObjectMapper objectMapper,
       BilibiliResolverHelper bilibiliResolverHelper, AccountService accountService,
-      AppBaseUrlResolver appBaseUrlResolver, SystemConfigService systemConfigService) {
+      AppBaseUrlResolver appBaseUrlResolver, SystemConfigService systemConfigService,
+      FeedTagService feedTagService) {
     this.channelService = channelService;
     this.playlistService = playlistService;
     this.messageSource = messageSource;
@@ -54,6 +56,7 @@ public class FeedService {
     this.accountService = accountService;
     this.appBaseUrlResolver = appBaseUrlResolver;
     this.systemConfigService = systemConfigService;
+    this.feedTagService = feedTagService;
   }
 
   public FeedType resolveType(String rawType) {
@@ -81,6 +84,9 @@ public class FeedService {
       fillCustomCoverUrl(feed);
       result.add(feed);
     }
+    if (feedTagService != null) {
+      feedTagService.enrichFeedsWithTags(result);
+    }
     return result;
   }
 
@@ -90,6 +96,9 @@ public class FeedService {
       case PLAYLIST -> playlistService.playlistDetail(id);
     };
     fillCustomCoverUrl(feed);
+    if (feedTagService != null) {
+      feedTagService.enrichFeedWithTags(feed);
+    }
     return feed;
   }
 
@@ -332,6 +341,9 @@ public class FeedService {
     switch (type) {
       case CHANNEL -> channelService.deleteChannel(id);
       case PLAYLIST -> playlistService.deletePlaylist(id);
+    }
+    if (feedTagService != null) {
+      feedTagService.setFeedTags(type, id, List.of(), "MANUAL");
     }
   }
 

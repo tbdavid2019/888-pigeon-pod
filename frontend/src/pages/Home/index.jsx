@@ -41,6 +41,7 @@ import {
   IconCircleCheck,
   IconAlertCircle,
   IconSparkles,
+  IconTag,
   IconX,
 } from '@tabler/icons-react';
 import { useNavigate } from 'react-router-dom';
@@ -51,6 +52,7 @@ import FeedCard from '../../components/FeedCard/FeedCard.jsx';
 import FeedListView from '../../components/FeedListView.jsx';
 import FeedBundleModal from '../../components/FeedBundleModal.jsx';
 import SubscribeModal from '../../components/SubscribeModal.jsx';
+import TagManagerModal from '../../components/TagManagerModal.jsx';
 import { useDateFormat } from '../../hooks/useDateFormat.js';
 import FeedHeader from '../../components/FeedHeader';
 import StatisticsCard from '../../components/StatisticsCard/StatisticsCard.jsx';
@@ -252,7 +254,11 @@ const Home = () => {
   });
   const [desktopSearch, setDesktopSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('ALL');
+  const [tagFilter, setTagFilter] = useState('ALL');
+  const [availableTags, setAvailableTags] = useState([]);
   const [bundleModalOpened, { open: openBundleModal, close: closeBundleModal }] =
+    useDisclosure(false);
+  const [tagManagerOpened, { open: openTagManager, close: closeTagManager }] =
     useDisclosure(false);
   const [editingBundle, setEditingBundle] = useState(null);
   const [subscribeTarget, setSubscribeTarget] = useState(null);
@@ -269,10 +275,11 @@ const Home = () => {
 
   const fetchFeeds = useCallback(async () => {
     try {
-      const [res, unifiedRes, bundleRes] = await Promise.all([
+      const [res, unifiedRes, bundleRes, tagRes] = await Promise.all([
         API.get('/api/feed/list'),
         API.get('/api/feed/unified/detail/all').catch(() => null),
         API.get('/api/feed/bundle/list').catch(() => null),
+        API.get('/api/ai/tags').catch(() => null),
       ]);
       const { code, msg, data } = res.data;
       if (code !== 200) {
@@ -285,6 +292,9 @@ const Home = () => {
       }
       if (bundleRes?.data?.code === 200 && Array.isArray(bundleRes.data.data)) {
         setBundles(bundleRes.data.data);
+      }
+      if (tagRes?.data?.code === 200 && Array.isArray(tagRes.data.data)) {
+        setAvailableTags(tagRes.data.data);
       }
     } finally {
       setIsFeedListLoading(false);
@@ -526,6 +536,13 @@ const Home = () => {
       return false;
     }
 
+    if (tagFilter !== 'ALL') {
+      const feedTagIds = Array.isArray(feedItem?.tags) ? feedItem.tags.map((tag) => tag.id) : [];
+      if (!feedTagIds.includes(tagFilter)) {
+        return false;
+      }
+    }
+
     if (!activeSearchQuery) {
       return true;
     }
@@ -539,7 +556,8 @@ const Home = () => {
   });
 
   const showNoMatchingFeeds =
-    (Boolean(activeSearchQuery) || typeFilter !== 'ALL') && visibleFeeds.length === 0;
+    (Boolean(activeSearchQuery) || typeFilter !== 'ALL' || tagFilter !== 'ALL') &&
+    visibleFeeds.length === 0;
 
   const modalActions = [
     {
@@ -897,9 +915,35 @@ const Home = () => {
                   { value: 'PRIVATE', label: t('filter_private_rss', { defaultValue: 'API Key Required' }) },
                 ]}
               />
+              {availableTags.length > 0 ? (
+                <Select
+                  size="xs"
+                  w={isSmallScreen ? 130 : 150}
+                  value={tagFilter}
+                  onChange={(val) => setTagFilter(val || 'ALL')}
+                  allowDeselect={false}
+                  data={[
+                    { value: 'ALL', label: t('filter_all_tags', { defaultValue: 'All Tags' }) },
+                    ...availableTags.map((tag) => ({
+                      value: tag.id,
+                      label: tag.name,
+                    })),
+                  ]}
+                />
+              ) : null}
             </Group>
 
             <Group gap="xs" wrap="nowrap">
+              {isAdmin ? (
+                <Button
+                  size="xs"
+                  variant="default"
+                  leftSection={<IconTag size={14} />}
+                  onClick={openTagManager}
+                >
+                  {t('tags_btn', { defaultValue: 'Tags' })}
+                </Button>
+              ) : null}
               {isAdmin ? (
                 <Button
                   size="xs"
@@ -1177,6 +1221,14 @@ const Home = () => {
         feedTitle={subscribeTarget?.title}
         isAdmin={isAdmin}
         onAccessUpdated={() => {
+          fetchFeeds().then();
+        }}
+      />
+      <TagManagerModal
+        opened={tagManagerOpened}
+        onClose={closeTagManager}
+        llmEnabled={true}
+        onTagsChanged={() => {
           fetchFeeds().then();
         }}
       />

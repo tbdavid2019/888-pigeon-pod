@@ -2,6 +2,17 @@
 
 All notable changes to this standalone fork of PigeonPod will be documented in this file.
 
+## [1.35.0] - 2026-12-27
+
+### Added & Improved
+- **Configurable OpenAI-Compatible LLM Provider (`LlmService`, `AiController`, `SystemConfigService`, `Setting/index.jsx`)**:
+  - Added customizable LLM provider settings (`llmEnabled`, `llmBaseUrl`, `llmApiKey` write-only masked, `llmModel`, `llmMaxTagsPerFeed` slider `1–6`, `llmAutoSummaryEnabled`) with quick-fill presets including `https://llm.glsoft.ai/v1` (`group/lite`), OpenAI, and Ollama, plus live connection testing and batch untagged analysis.
+- **Closed-Vocabulary Tag Taxonomy (`V60__Add_llm_tagging_and_summaries.sql`, `FeedTagService`, `TagManagerModal.jsx`)**:
+  - Added pre-defined `feed_tag` and `feed_tag_mapping` persistence with 8 seeded categories and full CRUD management (name, slug, semantic description for LLM guidance, color).
+  - Enforced strict closed-set allowlist filtering server-side in `LlmService.parseClassificationReply` so AI tagging only assigns defined categories and never produces arbitrary word-sliced tags.
+- **Tag-Filtered Aggregation Bundles & AI Description Summary Helper (`FeedBundleService`, `FeedBundleModal.jsx`, `Feed/index.jsx`, `Home/index.jsx`)**:
+  - Added `rule_tag_ids` matching to `feed_bundle` (`AUTO` / `HYBRID`), tag badges across `FeedCard` & `FeedListView`, Home tag filtering, feed-level AI Tag & Summary actions, and per-episode `AI Summary` generation (`episode.ai_summary`).
+
 ## [1.34.0] - 2026-12-27
 
 ### Added & Improved

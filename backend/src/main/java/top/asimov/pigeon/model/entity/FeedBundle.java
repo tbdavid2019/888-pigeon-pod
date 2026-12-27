@@ -65,6 +65,9 @@ public class FeedBundle {
   @TableField(updateStrategy = FieldStrategy.ALWAYS)
   private String ruleTitleExclude;
 
+  @TableField(updateStrategy = FieldStrategy.ALWAYS)
+  private String ruleTagIds;
+
   @Default
   private Boolean ruleAutoDownloadOnly = Boolean.FALSE;
 

@@ -30,6 +30,8 @@ import {
   Pagination,
   ScrollArea,
   ActionIcon,
+  MultiSelect,
+  Paper,
 } from '@mantine/core';
 import {
   IconBrandApplePodcast,
@@ -45,6 +47,7 @@ import {
   IconSearch,
   IconShare3,
   IconSparkles,
+  IconTag,
 } from '@tabler/icons-react';
 import {
   API,
@@ -93,6 +96,10 @@ const FeedDetail = () => {
   const [bundleModalOpened, { open: openBundleModal, close: closeBundleModal }] =
     useDisclosure(false);
   const [allFeedsForBundle, setAllFeedsForBundle] = useState([]);
+  const [availableTags, setAvailableTags] = useState([]);
+  const [savingTags, setSavingTags] = useState(false);
+  const [analyzingFeed, setAnalyzingFeed] = useState(false);
+  const [summarizingEpisodeId, setSummarizingEpisodeId] = useState(null);
   const [feed, setFeed] = useState(null);
   const [episodes, setEpisodes] = useState([]);
   const [currentPage, setCurrentPage] = useState(1);
@@ -217,6 +224,14 @@ const FeedDetail = () => {
       showError(msg);
     } else {
       setFeed(data);
+    }
+    try {
+      const tagRes = await API.get('/api/ai/tags');
+      if (tagRes.data?.code === 200 && Array.isArray(tagRes.data.data)) {
+        setAvailableTags(tagRes.data.data);
+      }
+    } catch {
+      // Ignore tag fetch errors
     }
   }, [feedId, type, isUnified, isBundle, t]);
 
@@ -922,6 +937,74 @@ const FeedDetail = () => {
     }
   };
 
+  const handleUpdateFeedTags = async (nextTagIds) => {
+    setSavingTags(true);
+    try {
+      const res = await API.put(`/api/ai/feeds/${type}/${feedId}/tags`, { tagIds: nextTagIds });
+      if (res.data?.code === 200) {
+        const updatedTags = Array.isArray(res.data.data) ? res.data.data : [];
+        setFeed((prev) => ({
+          ...prev,
+          tags: updatedTags,
+          tagIds: updatedTags.map((item) => item.id),
+        }));
+      } else {
+        showError(res.data?.msg || 'Failed to update tags');
+      }
+    } catch {
+      showError('Failed to update tags');
+    } finally {
+      setSavingTags(false);
+    }
+  };
+
+  const handleAnalyzeFeedWithAi = async () => {
+    setAnalyzingFeed(true);
+    try {
+      const res = await API.post(`/api/ai/feeds/${type}/${feedId}/analyze`, {
+        generateTags: true,
+        generateSummary: true,
+      });
+      if (res.data?.code === 200 && res.data.data) {
+        const { tags: aiTags, aiSummary, aiTaggedAt } = res.data.data;
+        setFeed((prev) => ({
+          ...prev,
+          tags: aiTags || [],
+          tagIds: (aiTags || []).map((item) => item.id),
+          aiSummary: aiSummary || prev?.aiSummary,
+          aiTaggedAt: aiTaggedAt || prev?.aiTaggedAt,
+        }));
+        showSuccess(t('ai_analyze_feed_success', { defaultValue: 'AI tags and summary updated' }));
+      } else {
+        showError(res.data?.msg || 'AI analysis failed');
+      }
+    } catch {
+      showError('AI analysis failed');
+    } finally {
+      setAnalyzingFeed(false);
+    }
+  };
+
+  const handleSummarizeEpisode = async (episodeId) => {
+    setSummarizingEpisodeId(episodeId);
+    try {
+      const res = await API.post(`/api/ai/episodes/${episodeId}/summarize`);
+      if (res.data?.code === 200 && res.data.data) {
+        const nextSummary = res.data.data.aiSummary || '';
+        setEpisodes((prev) =>
+          prev.map((ep) => (ep.id === episodeId ? { ...ep, aiSummary: nextSummary } : ep)),
+        );
+        showSuccess(t('ai_episode_summary_ready', { defaultValue: 'Episode AI summary generated' }));
+      } else {
+        showError(res.data?.msg || 'Failed to summarize episode');
+      }
+    } catch {
+      showError('Failed to summarize episode');
+    } finally {
+      setSummarizingEpisodeId(null);
+    }
+  };
+
   const actionSection = isSmallScreen ? (
     <Stack gap="xs" w="100%">
       <Flex gap="xs" align="center" wrap="nowrap" w="100%">
@@ -1116,6 +1199,62 @@ const FeedDetail = () => {
             </Badge>
           ))}
         </Group>
+      ) : null}
+
+      {!isUnified && !isBundle ? (
+        <Paper withBorder p="sm" radius="md" mb="md">
+          <Stack gap="xs">
+            <Group justify="space-between" align="center" wrap="wrap" gap="xs">
+              <Group gap="xs" wrap="wrap" style={{ flex: 1 }}>
+                <IconTag size={15} />
+                {Array.isArray(feed?.tags) && feed.tags.length > 0 ? (
+                  feed.tags.map((tag) => (
+                    <Badge key={tag.id} size="sm" variant="light" color={tag.color || 'indigo'}>
+                      {tag.name}
+                    </Badge>
+                  ))
+                ) : (
+                  <Text size="xs" c="dimmed">
+                    {t('feed_no_tags_yet', { defaultValue: 'No tags assigned' })}
+                  </Text>
+                )}
+              </Group>
+              {isAdmin ? (
+                <Group gap="xs" wrap="wrap">
+                  <MultiSelect
+                    size="xs"
+                    w={230}
+                    placeholder={t('select_closed_tags', { defaultValue: 'Assign closed tags...' })}
+                    data={availableTags.map((tag) => ({ value: tag.id, label: tag.name }))}
+                    value={feed?.tagIds || (feed?.tags || []).map((tag) => tag.id)}
+                    onChange={handleUpdateFeedTags}
+                    disabled={savingTags}
+                    searchable
+                    clearable
+                  />
+                  <Button
+                    size="xs"
+                    variant="light"
+                    color="violet"
+                    leftSection={<IconSparkles size={14} />}
+                    loading={analyzingFeed}
+                    onClick={handleAnalyzeFeedWithAi}
+                  >
+                    {t('ai_auto_tag_summary_btn', { defaultValue: 'AI Tag & Summary' })}
+                  </Button>
+                </Group>
+              ) : null}
+            </Group>
+            {feed?.aiSummary ? (
+              <Text size="xs" c="dimmed">
+                <Text span fw={600} c="violet">
+                  {t('ai_summary_prefix', { defaultValue: 'AI Summary:' })}{' '}
+                </Text>
+                {feed.aiSummary}
+              </Text>
+            ) : null}
+          </Stack>
+        </Paper>
       ) : null}
 
       {/* Episodes Section */}
@@ -1328,10 +1467,27 @@ const FeedDetail = () => {
                             ? episode.description
                             : t('no_description_available')}
                         </Text>
+                        {episode.aiSummary ? (
+                          <Text size="xs" c="violet" mt={4}>
+                            {t('ai_summary_prefix', { defaultValue: 'AI Summary:' })} {episode.aiSummary}
+                          </Text>
+                        ) : null}
                       </Box>
 
                       <Group justify="flex-end" align="center" wrap="wrap">
                         <Group>
+                          {isAdmin ? (
+                            <Button
+                              size="compact-xs"
+                              color="violet"
+                              variant="subtle"
+                              loading={summarizingEpisodeId === episode.id}
+                              onClick={() => handleSummarizeEpisode(episode.id)}
+                              leftSection={<IconSparkles size={14} />}
+                            >
+                              {t('ai_summary_btn', { defaultValue: 'AI Summary' })}
+                            </Button>
+                          ) : null}
                           {episode.downloadStatus === 'COMPLETED' ? (
                             <Button
                               size="compact-xs"

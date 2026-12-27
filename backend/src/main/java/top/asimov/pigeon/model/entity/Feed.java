@@ -117,6 +117,12 @@ public abstract class Feed {
   @Default
   private String accessMode = "INHERIT";
 
+  @TableField(updateStrategy = FieldStrategy.ALWAYS)
+  private String aiSummary;
+
+  @TableField(updateStrategy = FieldStrategy.ALWAYS)
+  private LocalDateTime aiTaggedAt;
+
   @TableField(fill = FieldFill.INSERT)
   private LocalDateTime subscribedAt;
 
@@ -131,6 +137,12 @@ public abstract class Feed {
 
   @TableField(exist = false)
   private transient String customCoverUrl;
+
+  @TableField(exist = false)
+  private transient java.util.List<FeedTag> tags;
+
+  @TableField(exist = false)
+  private transient java.util.List<String> tagIds;
 
   public abstract FeedType getType();
 }

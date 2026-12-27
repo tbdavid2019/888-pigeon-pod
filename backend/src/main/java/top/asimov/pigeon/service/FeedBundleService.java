@@ -33,6 +33,7 @@ import top.asimov.pigeon.model.entity.Channel;
 import top.asimov.pigeon.model.entity.Episode;
 import top.asimov.pigeon.model.entity.Feed;
 import top.asimov.pigeon.model.entity.FeedBundle;
+import top.asimov.pigeon.model.entity.FeedTag;
 import top.asimov.pigeon.model.entity.Playlist;
 import top.asimov.pigeon.model.enums.DownloadType;
 import top.asimov.pigeon.model.enums.FeedType;
@@ -53,6 +54,7 @@ public class FeedBundleService {
   private final AccountService accountService;
   private final AppBaseUrlResolver appBaseUrlResolver;
   private final MediaService mediaService;
+  private final FeedTagService feedTagService;
 
   public FeedBundleService(
       FeedBundleMapper feedBundleMapper,
@@ -63,6 +65,21 @@ public class FeedBundleService {
       AccountService accountService,
       AppBaseUrlResolver appBaseUrlResolver,
       MediaService mediaService) {
+    this(feedBundleMapper, channelMapper, playlistMapper, episodeMapper,
+        systemConfigService, accountService, appBaseUrlResolver, mediaService, null);
+  }
+
+  @org.springframework.beans.factory.annotation.Autowired
+  public FeedBundleService(
+      FeedBundleMapper feedBundleMapper,
+      ChannelMapper channelMapper,
+      PlaylistMapper playlistMapper,
+      EpisodeMapper episodeMapper,
+      SystemConfigService systemConfigService,
+      AccountService accountService,
+      AppBaseUrlResolver appBaseUrlResolver,
+      MediaService mediaService,
+      FeedTagService feedTagService) {
     this.feedBundleMapper = feedBundleMapper;
     this.channelMapper = channelMapper;
     this.playlistMapper = playlistMapper;
@@ -71,6 +88,7 @@ public class FeedBundleService {
     this.accountService = accountService;
     this.appBaseUrlResolver = appBaseUrlResolver;
     this.mediaService = mediaService;
+    this.feedTagService = feedTagService;
   }
 
   public List<FeedBundle> listBundles() {
@@ -187,9 +205,17 @@ public class FeedBundleService {
     String mode = normalizeMode(bundle.getMode());
     Set<String> includeSet = parseTokenSet(bundle.getIncludeFeedKeys(), true);
     Set<String> excludeSet = parseTokenSet(bundle.getExcludeFeedKeys(), true);
+    Map<String, List<FeedTag>> tagsMap = feedTagService != null
+        ? feedTagService.getTagsMapForFeeds(allFeeds)
+        : Collections.emptyMap();
 
     List<Feed> matched = new ArrayList<>();
     for (Feed feed : allFeeds) {
+      if (feed.getTags() == null && !tagsMap.isEmpty()) {
+        String key = FeedTagService.mappingKey(
+            feed.getType() != null ? feed.getType().name() : "CHANNEL", feed.getId());
+        feed.setTags(tagsMap.getOrDefault(key, Collections.emptyList()));
+      }
       String canonicalKey = buildFeedKey(feed).toLowerCase(Locale.ROOT);
       String rawId = feed.getId() == null ? "" : feed.getId().trim().toLowerCase(Locale.ROOT);
       boolean explicitlyIncluded = includeSet.contains(canonicalKey) || includeSet.contains(rawId);
@@ -279,6 +305,25 @@ public class FeedBundleService {
     List<String> excludeKeywords = parseOrderedTokens(bundle.getRuleTitleExclude(), true);
     for (String kw : excludeKeywords) {
       if (titleTarget.contains(kw)) {
+        return false;
+      }
+    }
+
+    Set<String> ruleTags = parseTokenSet(bundle.getRuleTagIds(), true);
+    if (!ruleTags.isEmpty()) {
+      List<FeedTag> feedTags = feed.getTags();
+      boolean anyTagMatched = false;
+      if (feedTags != null) {
+        for (FeedTag tag : feedTags) {
+          String tid = tag.getId() == null ? "" : tag.getId().trim().toLowerCase(Locale.ROOT);
+          String tslug = tag.getSlug() == null ? "" : tag.getSlug().trim().toLowerCase(Locale.ROOT);
+          if (ruleTags.contains(tid) || ruleTags.contains(tslug)) {
+            anyTagMatched = true;
+            break;
+          }
+        }
+      }
+      if (!anyTagMatched) {
         return false;
       }
     }
@@ -487,6 +532,7 @@ public class FeedBundleService {
         .ruleLanguages(normalizeCsv(input.getRuleLanguages(), false))
         .ruleTitleInclude(normalizeCsv(input.getRuleTitleInclude(), false))
         .ruleTitleExclude(normalizeCsv(input.getRuleTitleExclude(), false))
+        .ruleTagIds(normalizeCsv(input.getRuleTagIds(), false))
         .ruleAutoDownloadOnly(Boolean.TRUE.equals(input.getRuleAutoDownloadOnly()))
         .includeFeedKeys(normalizeCsv(input.getIncludeFeedKeys(), false))
         .excludeFeedKeys(normalizeCsv(input.getExcludeFeedKeys(), false))

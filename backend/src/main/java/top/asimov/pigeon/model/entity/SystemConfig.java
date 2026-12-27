@@ -91,6 +91,14 @@ public class SystemConfig {
   private LocalDateTime ytDlpLastCheckedAt;
   private String ytDlpLatestVersion;
 
+  private Boolean llmEnabled;
+  private String llmBaseUrl;
+  private String llmApiKey;
+  private String llmModel;
+  private Boolean llmAutoTagEnabled;
+  private Boolean llmAutoSummaryEnabled;
+  private Integer llmMaxTagsPerFeed;
+
   private LocalDateTime createdAt;
   private LocalDateTime updatedAt;
 
@@ -99,4 +107,7 @@ public class SystemConfig {
 
   @TableField(exist = false)
   private transient Boolean hasProxyPassword;
+
+  @TableField(exist = false)
+  private transient Boolean hasLlmApiKey;
 }

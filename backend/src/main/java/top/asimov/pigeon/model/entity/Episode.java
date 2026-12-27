@@ -49,6 +49,10 @@ public class Episode {
   private LocalDateTime downloadStartedAt;
   @TableField(updateStrategy = FieldStrategy.ALWAYS)
   private LocalDateTime autoDownloadAfter;
+
+  @TableField(updateStrategy = FieldStrategy.ALWAYS)
+  private String aiSummary;
+
   private LocalDateTime createdAt;
 
   @TableField(exist = false)

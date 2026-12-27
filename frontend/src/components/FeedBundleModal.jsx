@@ -46,6 +46,7 @@ const EMPTY_FORM = {
   ruleDownloadTypes: [],
   ruleTitleInclude: [],
   ruleTitleExclude: [],
+  ruleTagIds: [],
   ruleAutoDownloadOnly: false,
   includeFeedKeys: [],
   excludeFeedKeys: [],
@@ -66,6 +67,18 @@ const FeedBundleModal = ({
   const [deleting, setDeleting] = useState(false);
   const [previewResult, setPreviewResult] = useState({ count: 0, feeds: [] });
   const [previewLoading, setPreviewLoading] = useState(false);
+  const [availableTags, setAvailableTags] = useState([]);
+
+  useEffect(() => {
+    if (!opened) return;
+    API.get('/api/ai/tags')
+      .then((res) => {
+        if (res.data?.code === 200 && Array.isArray(res.data.data)) {
+          setAvailableTags(res.data.data);
+        }
+      })
+      .catch(() => {});
+  }, [opened]);
 
   useEffect(() => {
     if (!opened) return;
@@ -83,6 +96,7 @@ const FeedBundleModal = ({
         ruleDownloadTypes: parseCsv(bundle.ruleDownloadTypes),
         ruleTitleInclude: parseCsv(bundle.ruleTitleInclude),
         ruleTitleExclude: parseCsv(bundle.ruleTitleExclude),
+        ruleTagIds: parseCsv(bundle.ruleTagIds),
         ruleAutoDownloadOnly: Boolean(bundle.ruleAutoDownloadOnly),
         includeFeedKeys: parseCsv(bundle.includeFeedKeys),
         excludeFeedKeys: parseCsv(bundle.excludeFeedKeys),
@@ -124,6 +138,7 @@ const FeedBundleModal = ({
     ruleDownloadTypes: formatCsv(state.ruleDownloadTypes),
     ruleTitleInclude: formatCsv(state.ruleTitleInclude),
     ruleTitleExclude: formatCsv(state.ruleTitleExclude),
+    ruleTagIds: formatCsv(state.ruleTagIds),
     ruleAutoDownloadOnly: Boolean(state.ruleAutoDownloadOnly),
     includeFeedKeys: formatCsv(state.includeFeedKeys),
     excludeFeedKeys: formatCsv(state.excludeFeedKeys),
@@ -399,6 +414,20 @@ const FeedBundleModal = ({
                   onChange={(val) => setForm({ ...form, ruleTitleExclude: val })}
                 />
               </Group>
+              <MultiSelect
+                label={t('bundle_rule_tags_label', { defaultValue: 'Closed-Set Topic Tags' })}
+                placeholder={t('bundle_rule_tags_placeholder', {
+                  defaultValue: 'Select allowed tags to automatically aggregate matching feeds...',
+                })}
+                data={availableTags.map((tag) => ({
+                  value: tag.id,
+                  label: `${tag.name} (${tag.slug})`,
+                }))}
+                value={form.ruleTagIds}
+                onChange={(val) => setForm({ ...form, ruleTagIds: val })}
+                searchable
+                clearable
+              />
               <Switch
                 label={t('bundle_rule_auto_download_only', {
                   defaultValue: 'Only include feeds with Auto-Download enabled',

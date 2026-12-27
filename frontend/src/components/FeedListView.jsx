@@ -276,6 +276,7 @@ const FeedListView = ({
         feed.ruleSources,
         feed.ruleFeedTypes,
         feed.ruleDownloadTypes,
+        feed.ruleTagIds ? `#${feed.ruleTagIds}` : null,
         feed.ruleTitleInclude ? `+${feed.ruleTitleInclude}` : null,
       ]
         .filter(Boolean)
@@ -458,13 +459,25 @@ const FeedListView = ({
                             {feedItem.customTitle || feedItem.title}
                           </Text>
                         </Group>
-                        <Group gap={6} mt={2} wrap="nowrap">
+                        <Group gap={6} mt={2} wrap="wrap">
                           {renderTypeBadge(feedItem)}
                           {isBundle && feedItem.slug ? (
                             <Text size="xs" c="dimmed" ff="monospace">
                               /{feedItem.slug}
                             </Text>
                           ) : null}
+                          {Array.isArray(feedItem.tags)
+                            ? feedItem.tags.slice(0, 3).map((tag) => (
+                                <Badge
+                                  key={tag.id}
+                                  size="xs"
+                                  variant="light"
+                                  color={tag.color || 'indigo'}
+                                >
+                                  {tag.name}
+                                </Badge>
+                              ))
+                            : null}
                         </Group>
                       </Box>
                     </Group>

@@ -2,6 +2,7 @@ import React, { useCallback, useContext, useEffect, useRef, useState } from 'rea
 import { API, showError, showSuccess, formatDateWithPattern } from '../../helpers/index.js';
 import { isWebAuthnSupported, registerPasskey } from '../../helpers/webauthn.js';
 import CookieConfigModal from '../../components/CookieConfigModal.jsx';
+import TagManagerModal from '../../components/TagManagerModal.jsx';
 import {
   Alert,
   Button,
@@ -57,6 +58,8 @@ import {
   IconPlus,
   IconShieldLock,
   IconFingerprint,
+  IconSparkles,
+  IconTag,
 } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { DATE_FORMAT_OPTIONS, DEFAULT_DATE_FORMAT } from '../../constants/dateFormats.js';
@@ -118,6 +121,14 @@ const createDefaultSystemConfig = () => ({
   ytDlpAutoUpdateEnabled: false,
   ytDlpAutoUpdateChannel: 'stable',
   ytDlpAutoUpdateIntervalHours: 24,
+  llmEnabled: false,
+  llmBaseUrl: '',
+  llmApiKey: '',
+  hasLlmApiKey: false,
+  llmModel: '',
+  llmAutoTagEnabled: false,
+  llmAutoSummaryEnabled: false,
+  llmMaxTagsPerFeed: 3,
   youtubeDailyLimitUnits: null,
   proxyEnabled: false,
   proxyType: 'HTTP',
@@ -360,6 +371,21 @@ const UserSetting = () => {
   const [podcastFooterApplyEpisode, setPodcastFooterApplyEpisode] = useState(true);
   const [podcastFooterSaving, setPodcastFooterSaving] = useState(false);
 
+  // LLM Provider & Closed Tags
+  const [llmModalOpened, { open: openLlmModal, close: closeLlmModal }] = useDisclosure(false);
+  const [tagManagerOpened, { open: openTagManager, close: closeTagManager }] = useDisclosure(false);
+  const [llmEnabled, setLlmEnabled] = useState(false);
+  const [llmBaseUrl, setLlmBaseUrl] = useState('https://llm.glsoft.ai/v1');
+  const [llmApiKey, setLlmApiKey] = useState('');
+  const [llmModel, setLlmModel] = useState('group/lite');
+  const [llmAutoTagEnabled, setLlmAutoTagEnabled] = useState(false);
+  const [llmAutoSummaryEnabled, setLlmAutoSummaryEnabled] = useState(false);
+  const [llmMaxTagsPerFeed, setLlmMaxTagsPerFeed] = useState(3);
+  const [llmSaving, setLlmSaving] = useState(false);
+  const [llmTesting, setLlmTesting] = useState(false);
+  const [llmTestResult, setLlmTestResult] = useState(null);
+  const [llmBatchRunning, setLlmBatchRunning] = useState(false);
+
   // yt-dlp update check & auto-update schedule
   const [ytDlpCheckingUpdate, setYtDlpCheckingUpdate] = useState(false);
   const [ytDlpAutoUpdateEnabled, setYtDlpAutoUpdateEnabled] = useState(false);
@@ -419,6 +445,23 @@ const UserSetting = () => {
     systemConfig.podcastFooterText,
     systemConfig.podcastFooterApplyChannel,
     systemConfig.podcastFooterApplyEpisode,
+  ]);
+
+  useEffect(() => {
+    setLlmEnabled(Boolean(systemConfig.llmEnabled));
+    setLlmBaseUrl(systemConfig.llmBaseUrl || 'https://llm.glsoft.ai/v1');
+    setLlmModel(systemConfig.llmModel || 'group/lite');
+    setLlmApiKey('');
+    setLlmAutoTagEnabled(Boolean(systemConfig.llmAutoTagEnabled));
+    setLlmAutoSummaryEnabled(Boolean(systemConfig.llmAutoSummaryEnabled));
+    setLlmMaxTagsPerFeed(systemConfig.llmMaxTagsPerFeed || 3);
+  }, [
+    systemConfig.llmEnabled,
+    systemConfig.llmBaseUrl,
+    systemConfig.llmModel,
+    systemConfig.llmAutoTagEnabled,
+    systemConfig.llmAutoSummaryEnabled,
+    systemConfig.llmMaxTagsPerFeed,
   ]);
 
   useEffect(() => {
@@ -717,6 +760,79 @@ const UserSetting = () => {
       showError('Failed to save podcast footer');
     } finally {
       setPodcastFooterSaving(false);
+    }
+  };
+
+  const saveLlmSettings = async () => {
+    setLlmSaving(true);
+    try {
+      const res = await API.post('/api/ai/llm/settings', {
+        llmEnabled,
+        llmBaseUrl,
+        llmApiKey: llmApiKey.trim() ? llmApiKey.trim() : null,
+        hasLlmApiKey: Boolean(systemConfig.hasLlmApiKey),
+        llmModel,
+        llmAutoTagEnabled,
+        llmAutoSummaryEnabled,
+        llmMaxTagsPerFeed,
+      });
+      if (res.data?.code === 200 && res.data.data) {
+        setSystemConfig((prev) => ({ ...prev, ...res.data.data }));
+        setLlmApiKey('');
+        showSuccess(t('llm_settings_saved', { defaultValue: 'LLM settings saved' }));
+        closeLlmModal();
+      } else {
+        showError(res.data?.msg || 'Failed to save LLM settings');
+      }
+    } catch {
+      showError('Failed to save LLM settings');
+    } finally {
+      setLlmSaving(false);
+    }
+  };
+
+  const testLlmConnection = async () => {
+    setLlmTesting(true);
+    setLlmTestResult(null);
+    try {
+      const res = await API.post('/api/ai/llm/test', {
+        llmBaseUrl,
+        llmApiKey: llmApiKey.trim() ? llmApiKey.trim() : null,
+        llmModel,
+      });
+      if (res.data?.code === 200 && res.data.data) {
+        setLlmTestResult({ ok: true, ...res.data.data });
+      } else {
+        setLlmTestResult({ ok: false, error: res.data?.msg || 'Connection failed' });
+      }
+    } catch (e) {
+      setLlmTestResult({ ok: false, error: e?.message || 'Connection failed' });
+    } finally {
+      setLlmTesting(false);
+    }
+  };
+
+  const runBatchAutoTag = async () => {
+    setLlmBatchRunning(true);
+    try {
+      const res = await API.post('/api/ai/feeds/batch-analyze', { onlyUntagged: true });
+      if (res.data?.code === 200 && res.data.data) {
+        const stats = res.data.data;
+        showSuccess(
+          t('batch_ai_tag_result', {
+            defaultValue: 'Processed {{processed}} feeds (skipped {{skipped}}, failed {{failed}})',
+            processed: stats.processed ?? 0,
+            skipped: stats.skipped ?? 0,
+            failed: stats.failed ?? 0,
+          }),
+        );
+      } else {
+        showError(res.data?.msg || 'Batch AI tagging failed');
+      }
+    } catch {
+      showError('Batch AI tagging failed');
+    } finally {
+      setLlmBatchRunning(false);
     }
   };
 
@@ -2150,6 +2266,42 @@ const UserSetting = () => {
                     >
                       <IconEdit size={18} />
                     </ActionIcon>
+                  </Group>
+                  <Divider hiddenFrom="sm" />
+
+                  <Group>
+                    <Text c="dimmed">
+                      {t('llm_assistant_label', { defaultValue: 'AI / LLM Tagging & Summary' })}:
+                    </Text>
+                    <Badge
+                      color={systemConfig.llmEnabled ? 'violet' : 'gray'}
+                      variant="light"
+                      size="sm"
+                    >
+                      {systemConfig.llmEnabled
+                        ? `${systemConfig.llmModel || 'Configured'}`
+                        : t('disabled', { defaultValue: 'Disabled' })}
+                    </Badge>
+                    <Button
+                      size="compact-xs"
+                      variant="light"
+                      color="violet"
+                      leftSection={<IconSparkles size={14} />}
+                      onClick={() => {
+                        setLlmTestResult(null);
+                        openLlmModal();
+                      }}
+                    >
+                      {t('configure_llm_btn', { defaultValue: 'Configure LLM' })}
+                    </Button>
+                    <Button
+                      size="compact-xs"
+                      variant="default"
+                      leftSection={<IconTag size={14} />}
+                      onClick={openTagManager}
+                    >
+                      {t('manage_closed_tags_btn', { defaultValue: 'Closed Tags' })}
+                    </Button>
                   </Group>
                   <Divider hiddenFrom="sm" />
 
@@ -4267,6 +4419,176 @@ const UserSetting = () => {
           </Group>
         </Stack>
       </Modal>
+
+      <Modal
+        opened={llmModalOpened}
+        onClose={closeLlmModal}
+        size="lg"
+        title={
+          <Group gap="xs">
+            <IconSparkles size={18} />
+            <Text fw={600}>
+              {t('llm_modal_title', { defaultValue: 'LLM Provider & AI Assistant' })}
+            </Text>
+          </Group>
+        }
+      >
+        <Stack gap="sm">
+          <Switch
+            checked={llmEnabled}
+            onChange={(e) => setLlmEnabled(e.currentTarget.checked)}
+            label={t('llm_enable_switch', {
+              defaultValue: 'Enable LLM closed-set tagging & description summary helper',
+            })}
+          />
+
+          <Group gap={6} wrap="wrap">
+            <Text size="xs" c="dimmed">
+              {t('llm_quick_presets', { defaultValue: 'Quick fill:' })}
+            </Text>
+            <Button
+              size="compact-xs"
+              variant="light"
+              onClick={() => {
+                setLlmBaseUrl('https://llm.glsoft.ai/v1');
+                setLlmModel('group/lite');
+              }}
+            >
+              GLSoft Lite (group/lite)
+            </Button>
+            <Button
+              size="compact-xs"
+              variant="default"
+              onClick={() => {
+                setLlmBaseUrl('https://api.openai.com/v1');
+                setLlmModel('gpt-4o-mini');
+              }}
+            >
+              OpenAI
+            </Button>
+            <Button
+              size="compact-xs"
+              variant="default"
+              onClick={() => {
+                setLlmBaseUrl('http://localhost:11434/v1');
+                setLlmModel('qwen2.5:7b');
+              }}
+            >
+              Ollama Local
+            </Button>
+          </Group>
+
+          <TextInput
+            label={t('llm_base_url_label', { defaultValue: 'Provider Base URL (OpenAI-Compatible)' })}
+            placeholder="https://llm.glsoft.ai/v1"
+            value={llmBaseUrl}
+            onChange={(e) => setLlmBaseUrl(e.currentTarget.value)}
+          />
+
+          <Group grow align="flex-start">
+            <TextInput
+              label={t('llm_model_label', { defaultValue: 'Model Name' })}
+              placeholder="group/lite"
+              value={llmModel}
+              onChange={(e) => setLlmModel(e.currentTarget.value)}
+            />
+            <PasswordInput
+              label={t('llm_api_key_label', { defaultValue: 'API Key' })}
+              placeholder={
+                systemConfig.hasLlmApiKey
+                  ? t('llm_api_key_configured_placeholder', {
+                      defaultValue: 'Configured (leave blank to keep)',
+                    })
+                  : 'sk-...'
+              }
+              value={llmApiKey}
+              onChange={(e) => setLlmApiKey(e.currentTarget.value)}
+            />
+          </Group>
+
+          <Box>
+            <Group justify="space-between" mb={4}>
+              <Text size="sm" fw={500}>
+                {t('llm_max_tags_label', { defaultValue: 'Max Assigned Tags per Feed' })}
+              </Text>
+              <Badge variant="light">{llmMaxTagsPerFeed}</Badge>
+            </Group>
+            <Slider
+              min={1}
+              max={6}
+              step={1}
+              value={llmMaxTagsPerFeed}
+              onChange={setLlmMaxTagsPerFeed}
+              marks={[
+                { value: 1, label: '1' },
+                { value: 3, label: '3' },
+                { value: 6, label: '6' },
+              ]}
+              mb="sm"
+            />
+          </Box>
+
+          <Checkbox
+            checked={llmAutoSummaryEnabled}
+            onChange={(e) => setLlmAutoSummaryEnabled(e.currentTarget.checked)}
+            label={t('llm_auto_summary_label', {
+              defaultValue: 'Include concise description summary when running AI analysis',
+            })}
+          />
+
+          {llmTestResult ? (
+            <Alert color={llmTestResult.ok ? 'green' : 'red'} variant="light">
+              {llmTestResult.ok ? (
+                <Text size="xs">
+                  Connected ({llmTestResult.latencyMs}ms · {llmTestResult.model}) —{' '}
+                  {llmTestResult.sampleReply}
+                </Text>
+              ) : (
+                <Text size="xs">{llmTestResult.error}</Text>
+              )}
+            </Alert>
+          ) : null}
+
+          <Group justify="space-between" mt="sm" wrap="wrap">
+            <Group gap="xs">
+              <Button
+                size="xs"
+                variant="light"
+                loading={llmTesting}
+                onClick={testLlmConnection}
+              >
+                {t('test_connection', { defaultValue: 'Test Connection' })}
+              </Button>
+              {systemConfig.llmEnabled ? (
+                <Button
+                  size="xs"
+                  variant="light"
+                  color="violet"
+                  leftSection={<IconSparkles size={14} />}
+                  loading={llmBatchRunning}
+                  onClick={runBatchAutoTag}
+                >
+                  {t('ai_batch_tag_untagged', { defaultValue: 'AI Auto-Tag Untagged Feeds' })}
+                </Button>
+              ) : null}
+            </Group>
+            <Group gap="xs">
+              <Button variant="default" onClick={closeLlmModal}>
+                {t('cancel')}
+              </Button>
+              <Button loading={llmSaving} onClick={saveLlmSettings}>
+                {t('save')}
+              </Button>
+            </Group>
+          </Group>
+        </Stack>
+      </Modal>
+
+      <TagManagerModal
+        opened={tagManagerOpened}
+        onClose={closeTagManager}
+        llmEnabled={Boolean(systemConfig.llmEnabled)}
+      />
 
       <CookieConfigModal
         opened={uploadCookiesOpened}
