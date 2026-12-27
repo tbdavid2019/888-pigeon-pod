@@ -5,6 +5,8 @@ All notable changes to this standalone fork of PigeonPod will be documented in t
 ## [1.32.1] - 2026-12-27
 
 ### Added & Improved
+- **SPA Cache-Control Fix (`StaticCacheControlFilter.java`)**:
+  - Added `no-store, no-cache, must-revalidate` headers for `/`, `/index.html`, and SPA routes so browsers never serve stale cached `index.html` after upgrades, while marking hashed `/assets/**` as `immutable`.
 - **Repository Rename (`tbdavid2019/888-pigeon-pod`)**:
   - Updated all repository, GitHub release check, and GHCR image references (`ghcr.io/tbdavid2019/888-pigeon-pod:latest`) to match the renamed repository.
 - **Traditional Chinese UI (`frontend/src/locales/zh-TW.json`, `i18n.js`, `Header.jsx`)**:
