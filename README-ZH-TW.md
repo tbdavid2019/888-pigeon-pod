@@ -4,7 +4,7 @@
 </div>
 
 > [!NOTE]
-> **獨立維護版本（`tbdavid2019/pigeon-pod`）與上游致謝**
+> **獨立維護版本（`tbdavid2019/888-pigeon-pod`）與上游致謝**
 >
 > 本倉庫基於上游開源專案 [**aizhimou/pigeon-pod**](https://github.com/aizhimou/pigeon-pod)（`v1.31.0`）分支演化而來，後續將作為獨立版本自行維護與迭代。衷心感謝原作者 [@aizhimou](https://github.com/aizhimou) 及所有社群貢獻者打造了如此優秀的 PigeonPod！
 >
@@ -69,7 +69,7 @@ PigeonPod 是一个面向技术用户的自托管项目，可以把 YouTube 频�
 ```yml
 services:
   pigeon-pod:
-    image: 'ghcr.io/tbdavid2019/pigeon-pod:latest'
+    image: 'ghcr.io/tbdavid2019/888-pigeon-pod:latest'
     restart: unless-stopped
     container_name: pigeon-pod
     ports:
@@ -129,8 +129,8 @@ http://localhost:8834
 
 - [英文主 README](README.md)
 - [GitHub Wiki](https://github.com/aizhimou/PigeonPod/wiki)
-- [Releases](https://github.com/tbdavid2019/pigeon-pod/releases)
-- [Issues](https://github.com/tbdavid2019/pigeon-pod/issues)
+- [Releases](https://github.com/tbdavid2019/888-pigeon-pod/releases)
+- [Issues](https://github.com/tbdavid2019/888-pigeon-pod/issues)
 
 ## 补充说明
 

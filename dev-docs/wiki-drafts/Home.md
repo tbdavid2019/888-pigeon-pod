@@ -45,10 +45,10 @@ If you want the shortest possible setup path, start with [Quick Start](Quick-Sta
 
 ## Important Links
 
-- [Repository](https://github.com/tbdavid2019/pigeon-pod)
-- [Releases](https://github.com/tbdavid2019/pigeon-pod/releases)
-- [Issues](https://github.com/tbdavid2019/pigeon-pod/issues)
-- [Discussions](https://github.com/tbdavid2019/pigeon-pod/discussions)
+- [Repository](https://github.com/tbdavid2019/888-pigeon-pod)
+- [Releases](https://github.com/tbdavid2019/888-pigeon-pod/releases)
+- [Issues](https://github.com/tbdavid2019/888-pigeon-pod/issues)
+- [Discussions](https://github.com/tbdavid2019/888-pigeon-pod/discussions)
 
 ## Security Note
 

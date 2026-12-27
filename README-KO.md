@@ -56,7 +56,7 @@ PigeonPod는 기술 사용자용 셀프 호스팅 프로젝트로, YouTube 채�
 ```yml
 services:
   pigeon-pod:
-    image: 'ghcr.io/tbdavid2019/pigeon-pod:latest'
+    image: 'ghcr.io/tbdavid2019/888-pigeon-pod:latest'
     restart: unless-stopped
     container_name: pigeon-pod
     ports:
@@ -116,8 +116,8 @@ http://localhost:8834
 
 - [영문 메인 README](README.md)
 - [GitHub Wiki](https://github.com/aizhimou/PigeonPod/wiki)
-- [Releases](https://github.com/tbdavid2019/pigeon-pod/releases)
-- [Issues](https://github.com/tbdavid2019/pigeon-pod/issues)
+- [Releases](https://github.com/tbdavid2019/888-pigeon-pod/releases)
+- [Issues](https://github.com/tbdavid2019/888-pigeon-pod/issues)
 
 ## 참고
 

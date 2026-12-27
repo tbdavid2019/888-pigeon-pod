@@ -56,7 +56,7 @@ La méthode recommandée est un déploiement avec Docker Compose :
 ```yml
 services:
   pigeon-pod:
-    image: 'ghcr.io/tbdavid2019/pigeon-pod:latest'
+    image: 'ghcr.io/tbdavid2019/888-pigeon-pod:latest'
     restart: unless-stopped
     container_name: pigeon-pod
     ports:
@@ -116,8 +116,8 @@ La documentation utilisateur officielle se trouve dans le GitHub Wiki en anglais
 
 - [README principal en anglais](README.md)
 - [GitHub Wiki](https://github.com/aizhimou/PigeonPod/wiki)
-- [Releases](https://github.com/tbdavid2019/pigeon-pod/releases)
-- [Issues](https://github.com/tbdavid2019/pigeon-pod/issues)
+- [Releases](https://github.com/tbdavid2019/888-pigeon-pod/releases)
+- [Issues](https://github.com/tbdavid2019/888-pigeon-pod/issues)
 
 ## Notes
 

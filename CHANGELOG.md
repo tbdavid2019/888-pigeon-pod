@@ -5,12 +5,14 @@ All notable changes to this standalone fork of PigeonPod will be documented in t
 ## [1.32.1] - 2026-12-27
 
 ### Added & Improved
+- **Repository Rename (`tbdavid2019/888-pigeon-pod`)**:
+  - Updated all repository, GitHub release check, and GHCR image references (`ghcr.io/tbdavid2019/888-pigeon-pod:latest`) to match the renamed repository.
 - **Traditional Chinese UI (`frontend/src/locales/zh-TW.json`, `i18n.js`, `Header.jsx`)**:
   - Added full `zh-TW` (`繁體中文`) locale alongside `en.json` and `zh.json` updates for all `v1.32.0` features and automatic browser `zh-TW`/`zh-Hant` detection.
 - **Node.js 24 (`Dockerfile`)**:
   - Upgraded `frontend-build` base image from `node:22` to `node:24`.
 - **Standalone Image & Repo Branding (`README*.md`, `.github/FUNDING.yml`, `EditFeedModal.jsx`, `ShareEpisode`, `SharePageHtmlService.java`, `dev-docs/wiki-drafts/`)**:
-  - Replaced `ghcr.io/aizhimou/pigeon-pod:latest`, upstream issue/release/clone URLs, and `pigeonpod.cloud` branding with `ghcr.io/tbdavid2019/pigeon-pod:latest` and `tbdavid2019/pigeon-pod` across all localized READMEs and UI links while retaining upstream attribution.
+  - Replaced `ghcr.io/aizhimou/pigeon-pod:latest`, upstream issue/release/clone URLs, and `pigeonpod.cloud` branding with `ghcr.io/tbdavid2019/888-pigeon-pod:latest` and `tbdavid2019/888-pigeon-pod` across all localized READMEs and UI links while retaining upstream attribution.
   - Added `README-ZH-TW.md`.
 - **Passkey UI Visibility (`LoginForm.jsx`, `Setting/index.jsx`)**:
   - Always display the Passkey sign-in button on `/login` (showing an HTTPS/localhost hint in non-secure contexts) and highlight the Passkey management row with status badge and setup hint in Account Settings.
@@ -30,7 +32,7 @@ All notable changes to this standalone fork of PigeonPod will be documented in t
 - **Experimental Pocket Casts Integration (`PocketCastsService`, `PocketCastsController`, `PocketCasts/index.jsx`)**:
   - Implemented Pocket Casts API client mirroring `madisonrickert/pocketcasts-api` (session JWT only, no plaintext password storage) with subscriptions, episodes (`in_progress`/`starred`/`new_releases`/`history`), star/played sync, discovery/search, stats, and one-click `pocketcasts.com/follow/...` feed pushing.
 - **Standalone Maintenance & Attribution (`README.md`, `README-ZH.md`, `Header.jsx`, `VersionUpdateAlert.jsx`, `backend/pom.xml`)**:
-  - Credited upstream `aizhimou/pigeon-pod` and configured repository links & update alerts for standalone maintenance at `tbdavid2019/pigeon-pod`.
+  - Credited upstream `aizhimou/pigeon-pod` and configured repository links & update alerts for standalone maintenance at `tbdavid2019/888-pigeon-pod`.
 
 ## [1.31.1] - 2026-12-27
 

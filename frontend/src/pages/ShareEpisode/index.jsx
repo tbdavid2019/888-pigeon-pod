@@ -146,7 +146,7 @@ function BrandFooter({ palette }) {
       <Stack pt="sm" gap={4} align="center">
         <Group justify="center">
           <Anchor
-            href="https://github.com/tbdavid2019/pigeon-pod"
+            href="https://github.com/tbdavid2019/888-pigeon-pod"
             c={palette.text}
             target="_blank"
             underline="hover"

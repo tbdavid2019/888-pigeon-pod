@@ -53,10 +53,10 @@ const EditFeedModal = ({
   };
 
   const audioQualityDocUrl =
-    'https://github.com/tbdavid2019/pigeon-pod/blob/main/documents/audio-quality-guide/audio-quality-guide-en.md';
+    'https://github.com/tbdavid2019/888-pigeon-pod/blob/main/documents/audio-quality-guide/audio-quality-guide-en.md';
 
   const vidoeEncodingDocUrl =
-    'https://github.com/tbdavid2019/pigeon-pod/blob/main/documents/video-encoding-guide/video-encoding-guide-en.md';
+    'https://github.com/tbdavid2019/888-pigeon-pod/blob/main/documents/video-encoding-guide/video-encoding-guide-en.md';
 
   const handleFieldChange = (field, value) => {
     const newFeed = { ...feed, [field]: value };

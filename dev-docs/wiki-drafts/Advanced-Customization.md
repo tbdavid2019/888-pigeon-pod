@@ -186,7 +186,7 @@ Practical advice:
 
 If you want to patch PigeonPod or test your own changes, build your own image from the repository root.
 
-The project already includes a multi-stage [Dockerfile](https://github.com/tbdavid2019/pigeon-pod/blob/main/Dockerfile) that:
+The project already includes a multi-stage [Dockerfile](https://github.com/tbdavid2019/888-pigeon-pod/blob/main/Dockerfile) that:
 
 - builds the frontend
 - packages the backend
@@ -216,8 +216,8 @@ If you need to go beyond deployment customization and actually change behavior, 
 
 For deeper work, go to the repository docs:
 
-- [Architecture Design (English)](https://github.com/tbdavid2019/pigeon-pod/blob/main/dev-docs/architecture/architecture-design-en.md)
-- [Wiki Documentation Plan (Chinese)](https://github.com/tbdavid2019/pigeon-pod/blob/main/dev-docs/design/github-wiki-documentation-design-zh.md)
+- [Architecture Design (English)](https://github.com/tbdavid2019/888-pigeon-pod/blob/main/dev-docs/architecture/architecture-design-en.md)
+- [Wiki Documentation Plan (Chinese)](https://github.com/tbdavid2019/888-pigeon-pod/blob/main/dev-docs/design/github-wiki-documentation-design-zh.md)
 
 Those documents are better suited for:
 

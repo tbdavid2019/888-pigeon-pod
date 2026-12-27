@@ -46,7 +46,7 @@ Create a `docker-compose.yml` like this:
 version: '3.9'
 services:
   pigeon-pod:
-    image: ghcr.io/tbdavid2019/pigeon-pod:latest
+    image: ghcr.io/tbdavid2019/888-pigeon-pod:latest
     container_name: pigeon-pod
     restart: unless-stopped
     ports:

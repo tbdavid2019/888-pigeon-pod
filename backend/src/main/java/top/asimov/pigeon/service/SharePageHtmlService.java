@@ -102,7 +102,7 @@ public class SharePageHtmlService {
     String metaBlock = """
         <meta name="description" content="%s" />
         <meta name="application-name" content="PigeonPod" />
-        <meta name="generator" content="PigeonPod · https://github.com/tbdavid2019/pigeon-pod" />
+        <meta name="generator" content="PigeonPod · https://github.com/tbdavid2019/888-pigeon-pod" />
         <meta property="og:type" content="website" />
         <meta property="og:site_name" content="PigeonPod" />
         <meta property="og:title" content="%s" />

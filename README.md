@@ -4,7 +4,7 @@
 </div>
 
 > [!NOTE]
-> **Standalone Edition (`tbdavid2019/pigeon-pod`)**
+> **Standalone Edition (`tbdavid2019/888-pigeon-pod`)**
 >
 > This repository is an independently maintained standalone fork based on the upstream project [**aizhimou/pigeon-pod**](https://github.com/aizhimou/pigeon-pod) (up to `v1.31.0`). Huge thanks to the upstream author [@aizhimou](https://github.com/aizhimou) and all contributors for creating PigeonPod!
 >
@@ -70,7 +70,7 @@
 ```yml
 services:
   pigeon-pod:
-    image: 'ghcr.io/tbdavid2019/pigeon-pod:latest'
+    image: 'ghcr.io/tbdavid2019/888-pigeon-pod:latest'
     restart: unless-stopped
     container_name: pigeon-pod
     ports:
@@ -110,7 +110,7 @@ Open your browser and visit `http://localhost:8834` with **default username: `ro
 
 **Make sure you have Java 17+ and yt-dlp installed on your machine.**
 
-1. Download the latest release JAR from [Releases](https://github.com/tbdavid2019/pigeon-pod/releases)
+1. Download the latest release JAR from [Releases](https://github.com/tbdavid2019/888-pigeon-pod/releases)
 
 2. Create data directory in the same directory as the JAR file.
 ```bash
@@ -186,7 +186,7 @@ Open your browser and visit `http://localhost:8080` with **default username: `ro
 
 1. Clone the project
 ```bash
-git clone https://github.com/tbdavid2019/pigeon-pod.git
+git clone https://github.com/tbdavid2019/888-pigeon-pod.git
 cd PigeonPod
 ```
 
@@ -230,7 +230,7 @@ npm run dev
 
 ## Star History
 
-[![Star History Chart](https://star-history.dera.page/svg?repos=tbdavid2019/pigeon-pod&type=Timeline)](https://star-history.dera.page/#tbdavid2019/pigeon-pod&Timeline)
+[![Star History Chart](https://star-history.dera.page/svg?repos=tbdavid2019/888-pigeon-pod&type=Timeline)](https://star-history.dera.page/#tbdavid2019/888-pigeon-pod&Timeline)
 ---
 
 <div align="center">
