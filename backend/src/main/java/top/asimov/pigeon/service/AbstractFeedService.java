@@ -121,6 +121,9 @@ public abstract class AbstractFeedService<F extends Feed> {
     existingFeed.setVideoQuality(configuration.getVideoQuality());
     existingFeed.setVideoEncoding(configuration.getVideoEncoding());
     existingFeed.setAutoDownloadEnabled(configuration.getAutoDownloadEnabled());
+    if (configuration.getPublicLinkEnabled() != null) {
+      existingFeed.setPublicLinkEnabled(configuration.getPublicLinkEnabled());
+    }
     existingFeed.setSubtitleFormat(configuration.getSubtitleFormat());
     existingFeed.setSubtitleLanguages(configuration.getSubtitleLanguages());
     existingFeed.setLanguage(configuration.getLanguage());
@@ -133,9 +136,26 @@ public abstract class AbstractFeedService<F extends Feed> {
   }
 
   @Transactional
+  public boolean updatePublicLinkEnabled(String feedId, boolean enabled) {
+    F feed = findFeedById(feedId)
+        .orElseThrow(() -> new BusinessException(messageSource()
+            .getMessage("feed.not.found", new Object[]{feedId}, LocaleContextHolder.getLocale())));
+    feed.setPublicLinkEnabled(enabled);
+    int updated = updateFeed(feed);
+    if (updated <= 0) {
+      throw new BusinessException(messageSource()
+          .getMessage("feed.config.update.failed", null, LocaleContextHolder.getLocale()));
+    }
+    return enabled;
+  }
+
+  @Transactional
   public FeedSaveResult<F> saveFeed(F feed) {
     if (feed.getAutoDownloadEnabled() == null) {
       feed.setAutoDownloadEnabled(Boolean.TRUE);
+    }
+    if (feed.getPublicLinkEnabled() == null) {
+      feed.setPublicLinkEnabled(Boolean.FALSE);
     }
     feedDefaultsService().applyDefaultsIfMissing(feed);
     normalizeAutoDownloadLimit(feed);

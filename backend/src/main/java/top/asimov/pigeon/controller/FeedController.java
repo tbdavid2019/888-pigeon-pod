@@ -52,6 +52,27 @@ public class FeedController {
     return SaResult.data(feedService.getSubscribeUrl(feedType, id));
   }
 
+  @GetMapping("/{type}/subscribe-info/{id}")
+  public SaResult subscribeInfo(@PathVariable String type, @PathVariable String id) {
+    if ("unified".equalsIgnoreCase(type) || "all".equalsIgnoreCase(id)) {
+      return SaResult.data(feedService.getUnifiedSubscribeInfo());
+    }
+    FeedType feedType = feedService.resolveType(type);
+    return SaResult.data(feedService.getSubscribeInfo(feedType, id));
+  }
+
+  @SaCheckRole("admin")
+  @PostMapping("/{type}/public-link/{id}")
+  public SaResult updatePublicLink(@PathVariable String type, @PathVariable String id,
+      @RequestBody Map<String, Object> payload) {
+    boolean enabled = payload != null && Boolean.TRUE.equals(payload.get("enabled"));
+    if ("unified".equalsIgnoreCase(type) || "all".equalsIgnoreCase(id)) {
+      return SaResult.data(feedService.updateUnifiedPublicLink(enabled));
+    }
+    FeedType feedType = feedService.resolveType(type);
+    return SaResult.data(feedService.updatePublicLink(feedType, id, enabled));
+  }
+
   @SaCheckRole("admin")
   @PostMapping("/{type}/history/{id}")
   public SaResult fetchHistory(@PathVariable String type, @PathVariable String id) {

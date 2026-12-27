@@ -5,6 +5,7 @@ import cn.dev33.satoken.annotation.SaCheckRole;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.dev33.satoken.util.SaResult;
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -31,6 +32,8 @@ import top.asimov.pigeon.model.request.UpdateYtDlpVersionRequest;
 import top.asimov.pigeon.service.AccountService;
 import top.asimov.pigeon.service.FeedDefaultsService;
 import top.asimov.pigeon.service.YoutubeQuotaService;
+import jakarta.servlet.http.HttpServletRequest;
+import top.asimov.pigeon.service.PasskeyService;
 import top.asimov.pigeon.service.YtDlpRuntimeService;
 import top.asimov.pigeon.util.YtDlpArgsValidator;
 
@@ -43,15 +46,17 @@ public class AccountController {
   private final FeedDefaultsService feedDefaultsService;
   private final YtDlpRuntimeService ytDlpRuntimeService;
   private final YoutubeQuotaService youtubeQuotaService;
+  private final PasskeyService passkeyService;
 
   public AccountController(AccountService accountService,
       FeedDefaultsService feedDefaultsService,
       YtDlpRuntimeService ytDlpRuntimeService,
-      YoutubeQuotaService youtubeQuotaService) {
+      YoutubeQuotaService youtubeQuotaService, PasskeyService passkeyService) {
     this.accountService = accountService;
     this.feedDefaultsService = feedDefaultsService;
     this.ytDlpRuntimeService = ytDlpRuntimeService;
     this.youtubeQuotaService = youtubeQuotaService;
+    this.passkeyService = passkeyService;
   }
 
   @SaCheckRole("admin")
@@ -194,6 +199,31 @@ public class AccountController {
   }
 
   @SaCheckRole("admin")
+  @PostMapping("/update-public-rss")
+  public SaResult updatePublicRss(@RequestBody Map<String, Object> payload) {
+    Boolean publicRssEnabled = payload != null && payload.containsKey("publicRssEnabled")
+        ? Boolean.TRUE.equals(payload.get("publicRssEnabled")) : null;
+    Boolean unifiedFeedPublic = payload != null && payload.containsKey("unifiedFeedPublic")
+        ? Boolean.TRUE.equals(payload.get("unifiedFeedPublic")) : null;
+    return SaResult.data(accountService.sanitizePublicConfig(
+        accountService.updatePublicRssSettings(publicRssEnabled, unifiedFeedPublic)));
+  }
+
+  @SaCheckRole("admin")
+  @PostMapping("/update-podcast-footer")
+  public SaResult updatePodcastFooter(@RequestBody Map<String, Object> payload) {
+    boolean enabled = payload != null && Boolean.TRUE.equals(payload.get("enabled"));
+    String footerText = payload != null && payload.get("footerText") != null
+        ? String.valueOf(payload.get("footerText")) : null;
+    Boolean applyChannel = payload == null || !payload.containsKey("applyChannel")
+        || Boolean.TRUE.equals(payload.get("applyChannel"));
+    Boolean applyEpisode = payload == null || !payload.containsKey("applyEpisode")
+        || Boolean.TRUE.equals(payload.get("applyEpisode"));
+    return SaResult.data(accountService.sanitizePublicConfig(
+        accountService.updatePodcastFooterSettings(enabled, footerText, applyChannel, applyEpisode)));
+  }
+
+  @SaCheckRole("admin")
   @GetMapping("/yt-dlp-args-policy")
   public SaResult getYtDlpArgsPolicy() {
     return SaResult.data(YtDlpArgsValidator.blockedArgs());
@@ -221,6 +251,48 @@ public class AccountController {
   @GetMapping("/yt-dlp/update-status")
   public SaResult getYtDlpUpdateStatus() {
     return SaResult.data(ytDlpRuntimeService.getUpdateStatus());
+  }
+
+  @SaCheckRole("admin")
+  @PostMapping("/yt-dlp/check-update")
+  public SaResult checkYtDlpUpdate(@RequestBody(required = false) Map<String, Object> payload) {
+    String channel = payload != null && payload.get("channel") != null
+        ? String.valueOf(payload.get("channel")) : null;
+    return SaResult.data(ytDlpRuntimeService.checkLatestVersion(channel));
+  }
+
+  @SaCheckRole("admin")
+  @PostMapping("/yt-dlp/auto-update-config")
+  public SaResult updateYtDlpAutoUpdateConfig(@RequestBody Map<String, Object> payload) {
+    Boolean enabled = payload != null && Boolean.TRUE.equals(payload.get("enabled"));
+    String channel = payload != null && payload.get("channel") != null
+        ? String.valueOf(payload.get("channel")) : "stable";
+    Integer intervalHours = null;
+    if (payload != null && payload.get("intervalHours") instanceof Number number) {
+      intervalHours = number.intValue();
+    }
+    return SaResult.data(ytDlpRuntimeService.updateAutoUpdateConfig(enabled, channel, intervalHours));
+  }
+
+  @GetMapping("/passkeys")
+  public SaResult listPasskeys() {
+    return SaResult.data(passkeyService.listUserPasskeys(StpUtil.getLoginIdAsString()));
+  }
+
+  @PostMapping("/passkeys/register/options")
+  public SaResult createPasskeyRegisterOptions(HttpServletRequest request) {
+    return SaResult.data(passkeyService.createRegistrationOptions(StpUtil.getLoginIdAsString(), request));
+  }
+
+  @PostMapping("/passkeys/register/verify")
+  public SaResult verifyPasskeyRegister(@RequestBody Map<String, Object> payload) {
+    return SaResult.data(passkeyService.verifyRegistration(StpUtil.getLoginIdAsString(), payload));
+  }
+
+  @DeleteMapping("/passkeys/{id}")
+  public SaResult deletePasskey(@PathVariable String id) {
+    passkeyService.deletePasskey(StpUtil.getLoginIdAsString(), id);
+    return SaResult.ok();
   }
 
   @SaCheckRole("admin")

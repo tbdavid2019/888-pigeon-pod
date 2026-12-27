@@ -58,6 +58,7 @@ import { usePlayer } from '../../context/PlayerContext';
 import { useDateFormat } from '../../hooks/useDateFormat.js';
 import CopyModal from '../../components/CopyModal';
 import EditFeedModal from '../../components/EditFeedModal';
+import SubscribeModal from '../../components/SubscribeModal';
 import FeedHeader from '../../components/FeedHeader';
 import { UserContext } from '../../context/User/UserContext.jsx';
 
@@ -99,6 +100,7 @@ const FeedDetail = () => {
   const [deleting, setDeleting] = useState(false);
   const [editConfigOpened, { open: openEditConfig, close: closeEditConfig }] = useDisclosure(false);
   const [copyModalOpened, { open: openCopyModal, close: closeCopyModal }] = useDisclosure(false);
+  const [subscribeModalOpened, { open: openSubscribeModal, close: closeSubscribeModal }] = useDisclosure(false);
   const [copyText, setCopyText] = useState('');
   const [
     customizeFeedModalOpened,
@@ -396,39 +398,11 @@ const FeedDetail = () => {
     navigate('/');
   };
 
-  const handleSubscribe = async () => {
+  const handleSubscribe = () => {
     if (!feed) {
       return;
     }
-    try {
-      const subscribeEndpoint = isUnified
-        ? '/api/feed/unified/subscribe/all'
-        : `/api/feed/${type}/subscribe/${feed.id}`;
-      const response = await API.get(subscribeEndpoint);
-      const { code, msg, data } = response.data;
-
-      if (code !== 200) {
-        showError(msg || t('failed_to_generate_subscription_url'));
-        return;
-      }
-
-      // 使用自定义复制功能
-      await copyToClipboard(
-        data,
-        () => {
-          // 复制成功回调
-          showSuccess(t('subscription_link_generated_success'));
-        },
-        (text) => {
-          // 需要手动复制时的回调
-          setCopyText(text);
-          openCopyModal();
-        },
-      );
-    } catch (error) {
-      showError(t('failed_to_generate_subscription_url'));
-      console.error('Subscribe error:', error);
-    }
+    openSubscribeModal();
   };
 
   const handleRefresh = useCallback(async () => {
@@ -1602,6 +1576,15 @@ const FeedDetail = () => {
             </Button>
           </Group>
         }
+      />
+
+      <SubscribeModal
+        opened={subscribeModalOpened}
+        onClose={closeSubscribeModal}
+        feedType={isUnified ? 'unified' : type}
+        feedId={isUnified ? 'all' : feed?.id}
+        feedTitle={feed?.customTitle || feed?.title}
+        isAdmin={isAdmin}
       />
 
       {/* Copy Modal for manual copy */}

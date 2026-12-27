@@ -2,9 +2,11 @@ import React, { useContext, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { UserContext } from '../context/User/UserContext.jsx';
 import { API, showError, showWarning } from '../helpers';
+import { authenticateWithPasskey, isWebAuthnSupported } from '../helpers/webauthn.js';
 import logo from '../assets/pigeonpod.svg';
 import {
   Button,
+  Divider,
   Container,
   Group,
   Image,
@@ -23,6 +25,8 @@ const LoginForm = () => {
   const state = Array.isArray(contextValue) ? contextValue[0] : (contextValue?.state || contextValue);
   const dispatch = Array.isArray(contextValue) ? contextValue[1] : (contextValue?.dispatch || (() => null));
   const [loading, setLoading] = useState(false);
+  const [passkeyLoading, setPasskeyLoading] = useState(false);
+  const [passkeyAvailable, setPasskeyAvailable] = useState(false);
   const navigate = useNavigate();
   const { t } = useTranslation();
   const [captchaEnabled, setCaptchaEnabled] = useState(false);
@@ -97,6 +101,7 @@ const LoginForm = () => {
         return;
       }
 
+      setPasskeyAvailable(Boolean(data?.passkeyAvailable));
       const enabled = Boolean(data?.loginCaptchaEnabled);
       setCaptchaEnabled(enabled);
       if (enabled) {
@@ -116,7 +121,22 @@ const LoginForm = () => {
   }, []);
 
   useEffect(() => {
-    if (state.authEnabled === false) {
+    const loginWithPasskey = async () => {
+    setPasskeyLoading(true);
+    try {
+      const username = loginForm.getValues()?.username?.trim() || '';
+      const userData = await authenticateWithPasskey(username);
+      dispatch({ type: 'login', payload: userData });
+      localStorage.setItem('user', JSON.stringify(userData));
+      navigate('/');
+    } catch (error) {
+      showError(error?.message || 'Passkey login failed');
+    } finally {
+      setPasskeyLoading(false);
+    }
+  };
+
+  if (state.authEnabled === false) {
       navigate('/', { replace: true });
     }
   }, [navigate, state.authEnabled]);
@@ -225,6 +245,21 @@ const LoginForm = () => {
             >
               {t('login')}
             </Button>
+            {isWebAuthnSupported() ? (
+              <>
+                <Divider label={t('or', { defaultValue: 'OR' })} labelPosition="center" />
+                <Button
+                  type="button"
+                  variant="default"
+                  loading={passkeyLoading}
+                  onClick={loginWithPasskey}
+                >
+                  {passkeyAvailable
+                    ? t('login_with_passkey', { defaultValue: 'Sign in with Passkey' })
+                    : t('login_with_passkey_setup', { defaultValue: 'Sign in with Passkey (if registered)' })}
+                </Button>
+              </>
+            ) : null}
           </Stack>
         </form>
       </Paper>

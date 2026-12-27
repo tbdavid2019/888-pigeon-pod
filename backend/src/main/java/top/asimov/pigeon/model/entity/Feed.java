@@ -111,6 +111,9 @@ public abstract class Feed {
   @Default
   private Boolean autoDownloadEnabled = Boolean.TRUE;
 
+  @Default
+  private Boolean publicLinkEnabled = Boolean.FALSE;
+
   @TableField(fill = FieldFill.INSERT)
   private LocalDateTime subscribedAt;
 

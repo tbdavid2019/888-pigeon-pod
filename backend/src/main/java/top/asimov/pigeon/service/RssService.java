@@ -102,12 +102,13 @@ public class RssService {
     String appBaseUrl = appBaseUrlResolver.requireBaseUrl();
     String coverUrl = getCoverUrl(channel, appBaseUrl);
     String language = resolveEffectiveLanguage(channel);
+    SystemConfig footerConfig = getCurrentSystemConfig();
     SyndFeed feed = createFeed(StringUtils.hasText(channel.getCustomTitle()) ?
             channel.getCustomTitle() : channel.getTitle(),
         FeedSourceUrlBuilder.buildChannelUrl(channel.getSource(), channel.getId()),
-        channel.getDescription(),
+        appendPodcastFooter(channel.getDescription(), footerConfig, false),
         language);
-    feed.setEntries(buildEntries(episodes, appBaseUrl, channel.getSource(), false));
+    feed.setEntries(buildEntries(episodes, appBaseUrl, channel.getSource(), false, footerConfig));
     return writeFeed(feed, coverUrl);
   }
 
@@ -146,8 +147,9 @@ public class RssService {
       language = resolveEffectiveLanguage(null);
     }
 
-    SyndFeed feed = createFeed(feedTitle, appBaseUrl, "PigeonPod Unified Feed - All Episodes", language);
-    feed.setEntries(buildEntries(episodes, appBaseUrl, null, false));
+    SyndFeed feed = createFeed(feedTitle, appBaseUrl,
+        appendPodcastFooter("PigeonPod Unified Feed - All Episodes", config, false), language);
+    feed.setEntries(buildEntries(episodes, appBaseUrl, null, false, config));
     return writeFeed(feed, coverUrl);
   }
 
@@ -167,14 +169,37 @@ public class RssService {
             playlist.getSource(), playlist.getId(), playlist.getOwnerId());
     String coverUrl = getCoverUrl(playlist, appBaseUrl);
     String language = resolveEffectiveLanguage(playlist);
+    SystemConfig footerConfig = getCurrentSystemConfig();
     SyndFeed feed = createFeed(StringUtils.hasText(playlist.getCustomTitle()) ?
             playlist.getCustomTitle() : playlist.getTitle(),
         playlistLink,
-        playlist.getDescription(),
+        appendPodcastFooter(playlist.getDescription(), footerConfig, false),
         language);
     boolean withPlaylistSourcePrefix = "YOUTUBE".equalsIgnoreCase(playlist.getSource());
-    feed.setEntries(buildEntries(episodes, appBaseUrl, playlist.getSource(), withPlaylistSourcePrefix));
+    feed.setEntries(buildEntries(episodes, appBaseUrl, playlist.getSource(), withPlaylistSourcePrefix, footerConfig));
     return writeFeed(feed, coverUrl);
+  }
+
+  private SystemConfig getCurrentSystemConfig() {
+    return systemConfigService != null ? systemConfigService.getCurrentConfig() : null;
+  }
+
+  String appendPodcastFooter(String baseText, SystemConfig config, boolean forEpisode) {
+    if (config == null || !Boolean.TRUE.equals(config.getPodcastFooterEnabled())
+        || !StringUtils.hasText(config.getPodcastFooterText())) {
+      return baseText;
+    }
+    boolean apply = forEpisode
+        ? (config.getPodcastFooterApplyEpisode() == null || Boolean.TRUE.equals(config.getPodcastFooterApplyEpisode()))
+        : (config.getPodcastFooterApplyChannel() == null || Boolean.TRUE.equals(config.getPodcastFooterApplyChannel()));
+    if (!apply) {
+      return baseText;
+    }
+    String footer = config.getPodcastFooterText().trim();
+    if (!StringUtils.hasText(baseText)) {
+      return footer;
+    }
+    return baseText.trim() + "\n\n" + footer;
   }
 
   private String resolveEpisodeSource(Episode episode) {
@@ -222,7 +247,7 @@ public class RssService {
   }
 
   private List<SyndEntry> buildEntries(List<Episode> episodes, String appBaseUrl, String source,
-      boolean withPlaylistSourcePrefix) {
+      boolean withPlaylistSourcePrefix, SystemConfig footerConfig) {
     List<SyndEntry> entries = new ArrayList<>();
     for (Episode episode : episodes) {
       if (episode == null || episode.getPublishedAt() == null) {
@@ -238,7 +263,9 @@ public class RssService {
 
       SyndContent description = new SyndContentImpl();
       description.setType("text/html");
-      String summary = buildEpisodeSummary(episode, episodeSource, withPlaylistSourcePrefix);
+      String summary = appendPodcastFooter(
+          buildEpisodeSummary(episode, episodeSource, withPlaylistSourcePrefix),
+          footerConfig, true);
       description.setValue(summary.replace("\n", "<br/>"));
       entry.setDescription(description);
 

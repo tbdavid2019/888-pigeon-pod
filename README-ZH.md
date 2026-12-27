@@ -1,10 +1,20 @@
 <div align="center">
   <img src=".github/docs-assets/logo-with-brand.png" alt="pigeonpod" width="260" />
   <h2>随时随地收听 YouTube 与 Bilibili。</h2>
-  <h3>自托管太麻烦？试试我们的
-    <a target="_blank" href="https://pigeonpod.cloud/?utm_source=github&utm_medium=repo&utm_campaign=readme&utm_content=cta">PigeonPod Cloud</a>
-  </h3>
 </div>
+
+> [!NOTE]
+> **独立维护版本（`tbdavid2019/pigeon-pod`）与上游致谢**
+>
+> 本仓库基于上游开源项目 [**aizhimou/pigeon-pod**](https://github.com/aizhimou/pigeon-pod)（`v1.31.0`）分支演化而来，后续将作为独立版本自行维护与迭代。衷心感谢原作者 [@aizhimou](https://github.com/aizhimou) 及所有社区贡献者打造了如此优秀的 PigeonPod！
+>
+> **独立版新增特性（`v1.31.1+` / `v1.32.0`）**：
+> - **YouTube `@handle` 精确解析**：改用 `channels.list` `forHandle` 精确查询，避免 `search.list` 误匹配无关频道，并将单次配额消耗由 101 降至 1。
+> - **Public RSS 公开订阅链接（免 API Key）**：支持全局或单频道/播放列表开启免 API Key 公开 RSS 链接，并在订阅弹窗与 OPML 导出中一键切换。
+> - **Passkey（WebAuthn）无密码登录**：支持在账户设置中注册与管理多个 Passkey（Touch ID / Face ID / 硬件密钥），登录页支持一键 Passkey 登录。
+> - **Podcast 描述 Footer 自定义标示**：可在系统设置编辑页脚标示（如 `david888.com PigeonPod Host 提供`），并选择附加到频道或单集描述末尾。
+> - **yt-dlp 更新检查与定时自动更新**：支持实时检查 PyPI 最新 `stable` / `nightly` 版本，并通过时间间隔滑块配置定时自动更新。
+> - **Pocket Casts 集成（实验性）**：参考 [madisonrickert/pocketcasts-api](https://github.com/madisonrickert/pocketcasts-api) 实现，支持连接账号查看订阅/收听统计/单集进度、加星与标记已播、搜索发现，以及一键跳转 Pocket Casts 订阅 PigeonPod 频道。
 
 <div align="center">
 

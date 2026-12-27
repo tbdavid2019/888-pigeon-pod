@@ -1,10 +1,20 @@
 <div align="center">
   <img src=".github/docs-assets/logo-with-brand.png" alt="pigeonpod" width="260" />
   <h2>Listen to YouTube & Bilibili, Anywhere, Anytime.</h2>
-  <h3>Self-hosting too much hassle? Try our
-    <a target="_blank" href="https://pigeonpod.cloud/?utm_source=github&utm_medium=repo&utm_campaign=readme&utm_content=cta">PigeonPod Cloud</a>
-  </h3>
 </div>
+
+> [!NOTE]
+> **Standalone Edition (`tbdavid2019/pigeon-pod`)**
+>
+> This repository is an independently maintained standalone fork based on the upstream project [**aizhimou/pigeon-pod**](https://github.com/aizhimou/pigeon-pod) (up to `v1.31.0`). Huge thanks to the upstream author [@aizhimou](https://github.com/aizhimou) and all contributors for creating PigeonPod!
+>
+> **Additional Standalone Features (`v1.31.1+` / `v1.32.0`)**:
+> - **Accurate YouTube `@handle` Resolution**: Uses YouTube Data API `channels.list` (`forHandle`) instead of keyword `search.list` (fixes false channel matches and cuts quota cost from 101 units to 1 unit).
+> - **Public RSS Links (No API Key Required)**: Global or per-feed toggle allowing clean `/api/rss/...xml` URLs without `?apikey=`, with one-click copy and optional API-key-free OPML export.
+> - **Passkey (WebAuthn) Login**: Register and manage hardware/platform Passkeys (Touch ID, Face ID, security keys) in Account Settings and sign in passwordlessly.
+> - **Customizable Podcast Description Footer**: Configure an optional footer (e.g. `david888.com PigeonPod Host 提供`) appended to Channel/Playlist/Unified RSS and/or Episode descriptions.
+> - **yt-dlp Update Check & Auto-Update Schedule**: Check latest stable/nightly versions from PyPI and configure automated scheduled updates with a customizable interval slider.
+> - **Pocket Casts Integration (Experimental)**: Connect your Pocket Casts account via unofficial webplayer APIs (inspired by [madisonrickert/pocketcasts-api](https://github.com/madisonrickert/pocketcasts-api)), view stats/subscriptions/episodes, discover/subscribe, and open PigeonPod feeds directly in Pocket Casts.
 
 <div align="center">
 

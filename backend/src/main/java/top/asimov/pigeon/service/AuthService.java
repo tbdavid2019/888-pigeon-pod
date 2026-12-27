@@ -24,15 +24,17 @@ public class AuthService {
   private final CaptchaService captchaService;
   private final SystemConfigService systemConfigService;
   private final AuthProperties authProperties;
+  private final PasskeyService passkeyService;
 
   public AuthService(UserMapper userMapper, MessageSource messageSource,
       CaptchaService captchaService, SystemConfigService systemConfigService,
-      AuthProperties authProperties) {
+      AuthProperties authProperties, PasskeyService passkeyService) {
     this.userMapper = userMapper;
     this.messageSource = messageSource;
     this.captchaService = captchaService;
     this.systemConfigService = systemConfigService;
     this.authProperties = authProperties;
+    this.passkeyService = passkeyService;
   }
 
   public User login(LoginRequest request) {
@@ -69,7 +71,7 @@ public class AuthService {
     } else if (StpUtil.isLogin()) {
       user = sanitizeUser(getUserById(StpUtil.getLoginIdAsString()));
     }
-    return new AuthStatusResponse(isAuthEnabled(), isLoginCaptchaEnabled(), user);
+    return new AuthStatusResponse(isAuthEnabled(), isLoginCaptchaEnabled(), user, passkeyService.hasAnyPasskey());
   }
 
   public boolean isAuthEnabled() {

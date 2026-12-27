@@ -136,6 +136,21 @@ public class ChannelService extends AbstractFeedService<Channel> {
     return appBaseUrlResolver.requireBaseUrl() + "/api/rss/" + channelId + ".xml?apikey=" + apiKey;
   }
 
+  public String getChannelPublicRssFeedUrl(String channelId) {
+    Channel channel = channelMapper.selectById(channelId);
+    if (ObjectUtils.isEmpty(channel)) {
+      throw new BusinessException(
+          messageSource.getMessage("channel.not.found", new Object[]{channelId},
+              LocaleContextHolder.getLocale()));
+    }
+    return appBaseUrlResolver.requireBaseUrl() + "/api/rss/" + channelId + ".xml";
+  }
+
+  public boolean isPublicLinkEnabled(String channelIdentification) {
+    Channel channel = findChannelByIdentification(channelIdentification);
+    return channel != null && Boolean.TRUE.equals(channel.getPublicLinkEnabled());
+  }
+
   /**
    * 更新频道的配置项
    *

@@ -158,6 +158,71 @@ public class SystemConfigService {
   }
 
   @Transactional(readOnly = true)
+  public boolean isPublicRssEnabled() {
+    return Boolean.TRUE.equals(getCurrentConfig().getPublicRssEnabled());
+  }
+
+  @Transactional(readOnly = true)
+  public boolean isUnifiedFeedPublic() {
+    return Boolean.TRUE.equals(getCurrentConfig().getUnifiedFeedPublic());
+  }
+
+  @Transactional
+  public SystemConfig updatePublicRssSettings(Boolean publicRssEnabled, Boolean unifiedFeedPublic) {
+    SystemConfig config = ensureExists();
+    if (publicRssEnabled != null) {
+      config.setPublicRssEnabled(publicRssEnabled);
+    }
+    if (unifiedFeedPublic != null) {
+      config.setUnifiedFeedPublic(unifiedFeedPublic);
+    }
+    config.setUpdatedAt(LocalDateTime.now());
+    systemConfigMapper.updateById(config);
+    return getCurrentConfig();
+  }
+
+  @Transactional
+  public SystemConfig updatePodcastFooterSettings(Boolean enabled, String footerText,
+      Boolean applyChannel, Boolean applyEpisode) {
+    SystemConfig config = ensureExists();
+    config.setPodcastFooterEnabled(Boolean.TRUE.equals(enabled));
+    config.setPodcastFooterText(StringUtils.hasText(footerText) ? footerText.trim() : null);
+    config.setPodcastFooterApplyChannel(applyChannel == null || Boolean.TRUE.equals(applyChannel));
+    config.setPodcastFooterApplyEpisode(applyEpisode == null || Boolean.TRUE.equals(applyEpisode));
+    config.setUpdatedAt(LocalDateTime.now());
+    systemConfigMapper.updateById(config);
+    return getCurrentConfig();
+  }
+
+  @Transactional
+  public SystemConfig updateYtDlpAutoUpdateSettings(Boolean enabled, String channel,
+      Integer intervalHours) {
+    SystemConfig config = ensureExists();
+    config.setYtDlpAutoUpdateEnabled(Boolean.TRUE.equals(enabled));
+    String normalizedChannel = StringUtils.hasText(channel) ? channel.trim().toLowerCase() : "stable";
+    if (!"stable".equals(normalizedChannel) && !"nightly".equals(normalizedChannel)) {
+      throw new BusinessException("unsupported yt-dlp channel: " + channel);
+    }
+    config.setYtDlpAutoUpdateChannel(normalizedChannel);
+    int normalizedInterval = intervalHours == null ? 24 : Math.max(1, Math.min(168, intervalHours));
+    config.setYtDlpAutoUpdateIntervalHours(normalizedInterval);
+    config.setUpdatedAt(LocalDateTime.now());
+    systemConfigMapper.updateById(config);
+    return getCurrentConfig();
+  }
+
+  @Transactional
+  public void recordYtDlpCheckResult(String latestVersion, LocalDateTime checkedAt) {
+    SystemConfig config = ensureExists();
+    if (StringUtils.hasText(latestVersion)) {
+      config.setYtDlpLatestVersion(latestVersion.trim());
+    }
+    config.setYtDlpLastCheckedAt(checkedAt != null ? checkedAt : LocalDateTime.now());
+    config.setUpdatedAt(LocalDateTime.now());
+    systemConfigMapper.updateById(config);
+  }
+
+  @Transactional(readOnly = true)
   public String requireBaseUrl() {
     String baseUrl = normalizeBaseUrl(getCurrentConfig().getBaseUrl());
     if (!StringUtils.hasText(baseUrl)) {
@@ -200,6 +265,30 @@ public class SystemConfigService {
     }
     if (config.getMultiUserEnabled() == null) {
       config.setMultiUserEnabled(false);
+    }
+    if (config.getPublicRssEnabled() == null) {
+      config.setPublicRssEnabled(false);
+    }
+    if (config.getUnifiedFeedPublic() == null) {
+      config.setUnifiedFeedPublic(false);
+    }
+    if (config.getPodcastFooterEnabled() == null) {
+      config.setPodcastFooterEnabled(false);
+    }
+    if (config.getPodcastFooterApplyChannel() == null) {
+      config.setPodcastFooterApplyChannel(true);
+    }
+    if (config.getPodcastFooterApplyEpisode() == null) {
+      config.setPodcastFooterApplyEpisode(true);
+    }
+    if (config.getYtDlpAutoUpdateEnabled() == null) {
+      config.setYtDlpAutoUpdateEnabled(false);
+    }
+    if (!StringUtils.hasText(config.getYtDlpAutoUpdateChannel())) {
+      config.setYtDlpAutoUpdateChannel("stable");
+    }
+    if (config.getYtDlpAutoUpdateIntervalHours() == null || config.getYtDlpAutoUpdateIntervalHours() <= 0) {
+      config.setYtDlpAutoUpdateIntervalHours(24);
     }
     if (config.getSslEnabled() == null) {
       config.setSslEnabled(false);
@@ -414,6 +503,14 @@ public class SystemConfigService {
         .proxyEnabled(false)
         .loginCaptchaEnabled(false)
         .multiUserEnabled(false)
+        .publicRssEnabled(false)
+        .unifiedFeedPublic(false)
+        .podcastFooterEnabled(false)
+        .podcastFooterApplyChannel(true)
+        .podcastFooterApplyEpisode(true)
+        .ytDlpAutoUpdateEnabled(false)
+        .ytDlpAutoUpdateChannel("stable")
+        .ytDlpAutoUpdateIntervalHours(24)
         .createdAt(LocalDateTime.now())
         .updatedAt(LocalDateTime.now())
         .build();
@@ -468,6 +565,17 @@ public class SystemConfigService {
         .unifiedFeedCustomCoverExt(source.getUnifiedFeedCustomCoverExt())
         .unifiedFeedLanguage(source.getUnifiedFeedLanguage())
         .unifiedFeedUpdatedAt(source.getUnifiedFeedUpdatedAt())
+        .publicRssEnabled(source.getPublicRssEnabled())
+        .unifiedFeedPublic(source.getUnifiedFeedPublic())
+        .podcastFooterEnabled(source.getPodcastFooterEnabled())
+        .podcastFooterText(source.getPodcastFooterText())
+        .podcastFooterApplyChannel(source.getPodcastFooterApplyChannel())
+        .podcastFooterApplyEpisode(source.getPodcastFooterApplyEpisode())
+        .ytDlpAutoUpdateEnabled(source.getYtDlpAutoUpdateEnabled())
+        .ytDlpAutoUpdateChannel(source.getYtDlpAutoUpdateChannel())
+        .ytDlpAutoUpdateIntervalHours(source.getYtDlpAutoUpdateIntervalHours())
+        .ytDlpLastCheckedAt(source.getYtDlpLastCheckedAt())
+        .ytDlpLatestVersion(source.getYtDlpLatestVersion())
         .build();
   }
 

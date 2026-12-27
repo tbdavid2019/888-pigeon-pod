@@ -6,7 +6,10 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import jakarta.servlet.http.HttpServletRequest;
+import java.util.Map;
 import org.springframework.web.bind.annotation.RestController;
+import top.asimov.pigeon.service.PasskeyService;
 import top.asimov.pigeon.model.entity.User;
 import top.asimov.pigeon.model.request.LoginRequest;
 import top.asimov.pigeon.service.AuthService;
@@ -18,10 +21,12 @@ public class AuthController {
 
   private final AuthService authService;
   private final CaptchaService captchaService;
+  private final PasskeyService passkeyService;
 
-  public AuthController(AuthService authService, CaptchaService captchaService) {
+  public AuthController(AuthService authService, CaptchaService captchaService, PasskeyService passkeyService) {
     this.authService = authService;
     this.captchaService = captchaService;
+    this.passkeyService = passkeyService;
   }
 
   @PostMapping("/login")
@@ -52,6 +57,19 @@ public class AuthController {
   @GetMapping("/status")
   public SaResult status() {
     return SaResult.data(authService.getAuthStatus());
+  }
+
+  @PostMapping("/passkey/login/options")
+  public SaResult passkeyLoginOptions(@RequestBody(required = false) Map<String, Object> payload,
+      HttpServletRequest request) {
+    String username = payload != null && payload.get("username") != null
+        ? String.valueOf(payload.get("username")) : null;
+    return SaResult.data(passkeyService.createAuthenticationOptions(username, request));
+  }
+
+  @PostMapping("/passkey/login/verify")
+  public SaResult passkeyLoginVerify(@RequestBody Map<String, Object> payload) {
+    return SaResult.data(passkeyService.verifyAuthenticationAndLogin(payload));
   }
 
 }

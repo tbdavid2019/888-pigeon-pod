@@ -1,5 +1,6 @@
 import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { API, showError, showSuccess, formatDateWithPattern } from '../../helpers/index.js';
+import { isWebAuthnSupported, registerPasskey } from '../../helpers/webauthn.js';
 import CookieConfigModal from '../../components/CookieConfigModal.jsx';
 import {
   Alert,
@@ -31,6 +32,7 @@ import {
   Tooltip,
   Box,
   FileButton,
+  Slider,
 } from '@mantine/core';
 import { UserContext } from '../../context/User/UserContext.jsx';
 import { hasLength, useForm } from '@mantine/form';
@@ -54,6 +56,7 @@ import {
   IconTrash,
   IconPlus,
   IconShieldLock,
+  IconFingerprint,
 } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { DATE_FORMAT_OPTIONS, DEFAULT_DATE_FORMAT } from '../../constants/dateFormats.js';
@@ -106,6 +109,15 @@ const createDefaultSystemConfig = () => ({
   ytDlpArgs: '',
   loginCaptchaEnabled: false,
   multiUserEnabled: false,
+  publicRssEnabled: false,
+  unifiedFeedPublic: false,
+  podcastFooterEnabled: false,
+  podcastFooterText: '',
+  podcastFooterApplyChannel: true,
+  podcastFooterApplyEpisode: true,
+  ytDlpAutoUpdateEnabled: false,
+  ytDlpAutoUpdateChannel: 'stable',
+  ytDlpAutoUpdateIntervalHours: 24,
   youtubeDailyLimitUnits: null,
   proxyEnabled: false,
   proxyType: 'HTTP',
@@ -332,6 +344,32 @@ const UserSetting = () => {
   const [storageSwitchChecking, setStorageSwitchChecking] = useState(false);
   const [storageAdvancedOpened, setStorageAdvancedOpened] = useState(false);
 
+  // Passkey management
+  const [passkeyModalOpened, { open: openPasskeyModal, close: closePasskeyModal }] = useDisclosure(false);
+  const [passkeys, setPasskeys] = useState([]);
+  const [passkeysLoading, setPasskeysLoading] = useState(false);
+  const [passkeyLabel, setPasskeyLabel] = useState('');
+  const [passkeyRegistering, setPasskeyRegistering] = useState(false);
+
+  // Public RSS & Podcast Description Footer
+  const [publicRssSaving, setPublicRssSaving] = useState(false);
+  const [podcastFooterOpened, { open: openPodcastFooter, close: closePodcastFooter }] = useDisclosure(false);
+  const [podcastFooterEnabled, setPodcastFooterEnabled] = useState(false);
+  const [podcastFooterText, setPodcastFooterText] = useState('');
+  const [podcastFooterApplyChannel, setPodcastFooterApplyChannel] = useState(true);
+  const [podcastFooterApplyEpisode, setPodcastFooterApplyEpisode] = useState(true);
+  const [podcastFooterSaving, setPodcastFooterSaving] = useState(false);
+
+  // yt-dlp update check & auto-update schedule
+  const [ytDlpCheckingUpdate, setYtDlpCheckingUpdate] = useState(false);
+  const [ytDlpAutoUpdateEnabled, setYtDlpAutoUpdateEnabled] = useState(false);
+  const [ytDlpAutoUpdateChannel, setYtDlpAutoUpdateChannel] = useState('stable');
+  const [ytDlpAutoUpdateIntervalHours, setYtDlpAutoUpdateIntervalHours] = useState(24);
+  const [ytDlpAutoUpdateSaving, setYtDlpAutoUpdateSaving] = useState(false);
+
+  // OPML includeApiKey option
+  const [exportOpmlIncludeApiKey, setExportOpmlIncludeApiKey] = useState(true);
+
   useEffect(() => {
     if (isAdmin && isMultiUserEnabled) {
       fetchUsers().then();
@@ -370,6 +408,18 @@ const UserSetting = () => {
     setYoutubeApiKey(systemConfig.youtubeApiKey || '');
     setYoutubeDailyLimitUnits(systemConfig.youtubeDailyLimitUnits ?? '');
   }, [systemConfig.youtubeApiKey, systemConfig.youtubeDailyLimitUnits]);
+
+  useEffect(() => {
+    setPodcastFooterEnabled(Boolean(systemConfig.podcastFooterEnabled));
+    setPodcastFooterText(systemConfig.podcastFooterText || '');
+    setPodcastFooterApplyChannel(systemConfig.podcastFooterApplyChannel !== false);
+    setPodcastFooterApplyEpisode(systemConfig.podcastFooterApplyEpisode !== false);
+  }, [
+    systemConfig.podcastFooterEnabled,
+    systemConfig.podcastFooterText,
+    systemConfig.podcastFooterApplyChannel,
+    systemConfig.podcastFooterApplyEpisode,
+  ]);
 
   useEffect(() => {
     if (!state.user || !isAdmin) return;
@@ -506,6 +556,9 @@ const UserSetting = () => {
       if (data?.activeRuntimeKey) {
         setYtDlpRuntimeKey(data.activeRuntimeKey);
       }
+      setYtDlpAutoUpdateEnabled(Boolean(data?.autoUpdateEnabled));
+      setYtDlpAutoUpdateChannel(data?.autoUpdateChannel || 'stable');
+      setYtDlpAutoUpdateIntervalHours(data?.autoUpdateIntervalHours || 24);
 
       const stateValue = data?.status?.state || 'IDLE';
       ytDlpStatusRef.current = stateValue;
@@ -577,6 +630,139 @@ const UserSetting = () => {
     }, 3000);
     return () => clearInterval(timer);
   }, [fetchYtDlpUpdateStatus, ytDlpUpdating]);
+
+  const fetchPasskeys = useCallback(async () => {
+    setPasskeysLoading(true);
+    try {
+      const res = await API.get('/api/account/passkeys');
+      if (res.data?.code === 200) {
+        setPasskeys(Array.isArray(res.data.data) ? res.data.data : []);
+      }
+    } catch {
+      showError('Failed to load passkeys');
+    } finally {
+      setPasskeysLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (state.user) {
+      fetchPasskeys().then();
+    }
+  }, [fetchPasskeys, state.user]);
+
+  const handleRegisterPasskey = async () => {
+    setPasskeyRegistering(true);
+    try {
+      await registerPasskey(passkeyLabel.trim() || 'Passkey');
+      setPasskeyLabel('');
+      showSuccess('Passkey registered');
+      await fetchPasskeys();
+    } catch (error) {
+      showError(error?.message || 'Failed to register passkey');
+    } finally {
+      setPasskeyRegistering(false);
+    }
+  };
+
+  const handleDeletePasskey = async (id) => {
+    try {
+      const res = await API.delete(`/api/account/passkeys/${id}`);
+      if (res.data?.code === 200) {
+        setPasskeys((prev) => prev.filter((item) => item.id !== id));
+        showSuccess('Passkey removed');
+      } else {
+        showError(res.data?.msg || 'Failed to delete passkey');
+      }
+    } catch {
+      showError('Failed to delete passkey');
+    }
+  };
+
+  const updatePublicRssSetting = async (field, checked) => {
+    setPublicRssSaving(true);
+    try {
+      const payload = { [field]: checked };
+      const res = await API.post('/api/account/update-public-rss', payload);
+      if (res.data?.code === 200 && res.data.data) {
+        setSystemConfig((prev) => ({ ...prev, ...res.data.data }));
+        showSuccess(t('system_config_saved', { defaultValue: 'Settings saved' }));
+      } else {
+        showError(res.data?.msg || 'Failed to update public RSS settings');
+      }
+    } catch {
+      showError('Failed to update public RSS settings');
+    } finally {
+      setPublicRssSaving(false);
+    }
+  };
+
+  const savePodcastFooterSettings = async () => {
+    setPodcastFooterSaving(true);
+    try {
+      const res = await API.post('/api/account/update-podcast-footer', {
+        enabled: podcastFooterEnabled,
+        footerText: podcastFooterText,
+        applyChannel: podcastFooterApplyChannel,
+        applyEpisode: podcastFooterApplyEpisode,
+      });
+      if (res.data?.code === 200 && res.data.data) {
+        setSystemConfig((prev) => ({ ...prev, ...res.data.data }));
+        showSuccess(t('podcast_footer_saved', { defaultValue: 'Podcast description footer saved' }));
+        closePodcastFooter();
+      } else {
+        showError(res.data?.msg || 'Failed to save podcast footer');
+      }
+    } catch {
+      showError('Failed to save podcast footer');
+    } finally {
+      setPodcastFooterSaving(false);
+    }
+  };
+
+  const checkYtDlpLatestVersion = async () => {
+    setYtDlpCheckingUpdate(true);
+    try {
+      const res = await API.post('/api/account/yt-dlp/check-update', {
+        channel: ytDlpChannel,
+      });
+      if (res.data?.code === 200 && res.data.data) {
+        setYtDlpRuntime(res.data.data);
+        showSuccess(
+          res.data.data.updateAvailable
+            ? `Update available: ${res.data.data.latestVersion}`
+            : `Up to date (${res.data.data.latestVersion || res.data.data.version || 'unknown'})`,
+        );
+      } else {
+        showError(res.data?.msg || 'Failed to check yt-dlp update');
+      }
+    } catch {
+      showError('Failed to check yt-dlp update');
+    } finally {
+      setYtDlpCheckingUpdate(false);
+    }
+  };
+
+  const saveYtDlpAutoUpdateConfig = async () => {
+    setYtDlpAutoUpdateSaving(true);
+    try {
+      const res = await API.post('/api/account/yt-dlp/auto-update-config', {
+        enabled: ytDlpAutoUpdateEnabled,
+        channel: ytDlpAutoUpdateChannel,
+        intervalHours: ytDlpAutoUpdateIntervalHours,
+      });
+      if (res.data?.code === 200 && res.data.data) {
+        setYtDlpRuntime(res.data.data);
+        showSuccess('yt-dlp auto-update schedule saved');
+      } else {
+        showError(res.data?.msg || 'Failed to save yt-dlp auto-update schedule');
+      }
+    } catch {
+      showError('Failed to save yt-dlp auto-update schedule');
+    } finally {
+      setYtDlpAutoUpdateSaving(false);
+    }
+  };
 
   const updateYtDlpVersion = async () => {
     try {
@@ -729,6 +915,7 @@ const UserSetting = () => {
   const openExportOpmlModal = async () => {
     openExportOpml();
     setExportFeedTypeFilter('all');
+    setExportOpmlIncludeApiKey(!Boolean(systemConfig.publicRssEnabled));
     await loadExportFeedList();
   };
 
@@ -769,7 +956,7 @@ const UserSetting = () => {
     try {
       const res = await API.post(
         '/api/account/export-opml',
-        { feeds: selectedFeeds },
+        { feeds: selectedFeeds, includeApiKey: exportOpmlIncludeApiKey },
         { responseType: 'blob' },
       );
 
@@ -1647,6 +1834,22 @@ const UserSetting = () => {
                 </ActionIcon>
               </Group>
               <Divider hiddenFrom="sm" />
+
+              <Group>
+                <Text c="dimmed">{t('passkeys_label', { defaultValue: 'Passkeys' })}:</Text>
+                <Button
+                  size="xs"
+                  variant="default"
+                  leftSection={<IconFingerprint size={14} />}
+                  onClick={() => {
+                    fetchPasskeys().then();
+                    openPasskeyModal();
+                  }}
+                >
+                  {t('manage_passkeys', { defaultValue: 'Manage Passkeys' })} ({passkeys.length})
+                </Button>
+              </Group>
+              <Divider hiddenFrom="sm" />
               {isAdmin && (
                 <>
                   <Divider />
@@ -1894,6 +2097,51 @@ const UserSetting = () => {
                       }}
                       disabled={loginCaptchaSaving}
                     />
+                  </Group>
+                  <Divider hiddenFrom="sm" />
+
+                  <Group>
+                    <Text c="dimmed">
+                      {t('public_rss_enabled_label', { defaultValue: 'Public RSS Links (No API Key)' })}:
+                    </Text>
+                    <Switch
+                      checked={Boolean(systemConfig.publicRssEnabled)}
+                      onChange={(event) => {
+                        updatePublicRssSetting('publicRssEnabled', event.currentTarget.checked).then();
+                      }}
+                      disabled={publicRssSaving}
+                      label={t('public_rss_all_feeds', { defaultValue: 'Allow all feeds publicly' })}
+                    />
+                  </Group>
+                  <Divider hiddenFrom="sm" />
+
+                  <Group>
+                    <Text c="dimmed">
+                      {t('podcast_footer_label', { defaultValue: 'Podcast Description Footer' })}:
+                    </Text>
+                    <ActionIcon
+                      variant="transparent"
+                      size="sm"
+                      aria-label="Edit Podcast Footer"
+                      onClick={openPodcastFooter}
+                      hiddenFrom="sm"
+                    >
+                      <IconEdit size={18} />
+                    </ActionIcon>
+                    <Text size="sm" lineClamp={1} maw={360}>
+                      {systemConfig.podcastFooterEnabled && systemConfig.podcastFooterText
+                        ? systemConfig.podcastFooterText
+                        : t('not_set')}
+                    </Text>
+                    <ActionIcon
+                      variant="transparent"
+                      size="sm"
+                      aria-label="Edit Podcast Footer"
+                      onClick={openPodcastFooter}
+                      visibleFrom="sm"
+                    >
+                      <IconEdit size={18} />
+                    </ActionIcon>
                   </Group>
                   <Divider hiddenFrom="sm" />
 
@@ -2341,15 +2589,93 @@ const UserSetting = () => {
           ) : null}
 
           <Group justify="space-between">
+            <Text size="sm" c="dimmed">
+              {t('yt_dlp_latest_version', { defaultValue: 'Latest version' })}
+            </Text>
+            <Group gap="xs">
+              <Text size="sm" fw={500}>
+                {ytDlpRuntime?.latestVersion || '—'}
+              </Text>
+              {ytDlpRuntime?.updateAvailable ? (
+                <Badge size="xs" color="orange" variant="light">
+                  {t('update_available', { defaultValue: 'Update available' })}
+                </Badge>
+              ) : ytDlpRuntime?.latestVersion ? (
+                <Badge size="xs" color="green" variant="light">
+                  {t('up_to_date', { defaultValue: 'Up to date' })}
+                </Badge>
+              ) : null}
+            </Group>
+          </Group>
+
+          <Divider label={t('yt_dlp_auto_update_schedule', { defaultValue: 'Auto-Update Schedule' })} labelPosition="center" />
+
+          <Switch
+            checked={ytDlpAutoUpdateEnabled}
+            onChange={(event) => setYtDlpAutoUpdateEnabled(event.currentTarget.checked)}
+            label={t('yt_dlp_auto_update_enabled', { defaultValue: 'Automatically check & update yt-dlp' })}
+          />
+
+          <Select
+            label={t('yt_dlp_auto_update_channel', { defaultValue: 'Scheduled channel' })}
+            data={[
+              { label: t('yt_dlp_channel_stable', { defaultValue: 'Stable' }), value: 'stable' },
+              { label: t('yt_dlp_channel_nightly', { defaultValue: 'Nightly' }), value: 'nightly' },
+            ]}
+            value={ytDlpAutoUpdateChannel}
+            onChange={(val) => val && setYtDlpAutoUpdateChannel(val)}
+          />
+
+          <Stack gap={4}>
+            <Group justify="space-between">
+              <Text size="sm" fw={500}>
+                {t('yt_dlp_check_interval', { defaultValue: 'Check interval' })}
+              </Text>
+              <Text size="sm" c="dimmed">
+                {ytDlpAutoUpdateIntervalHours}h
+              </Text>
+            </Group>
+            <Slider
+              min={6}
+              max={168}
+              step={6}
+              value={ytDlpAutoUpdateIntervalHours}
+              onChange={setYtDlpAutoUpdateIntervalHours}
+              marks={[
+                { value: 6, label: '6h' },
+                { value: 24, label: '24h' },
+                { value: 72, label: '72h' },
+                { value: 168, label: '7d' },
+              ]}
+              mb="sm"
+            />
+          </Stack>
+
+          <Group justify="space-between" wrap="wrap">
+            <Group gap="xs">
+              <Button
+                variant="default"
+                size="xs"
+                loading={ytDlpCheckingUpdate}
+                onClick={() => {
+                  checkYtDlpLatestVersion().then();
+                }}
+              >
+                {t('yt_dlp_check_now', { defaultValue: 'Check now' })}
+              </Button>
+              <Button
+                variant="light"
+                size="xs"
+                loading={ytDlpAutoUpdateSaving}
+                onClick={() => {
+                  saveYtDlpAutoUpdateConfig().then();
+                }}
+              >
+                {t('save_schedule', { defaultValue: 'Save schedule' })}
+              </Button>
+            </Group>
             <Button
-              variant="default"
-              onClick={() => {
-                fetchYtDlpRuntime().catch(() => {});
-              }}
-            >
-              {t('refresh')}
-            </Button>
-            <Button
+              size="xs"
               onClick={openConfirmUpdateYtDlp}
               loading={ytDlpUpdateSubmitting}
               disabled={ytDlpUpdating}
@@ -2453,6 +2779,11 @@ const UserSetting = () => {
               </Stack>
             </Checkbox.Group>
           </ScrollArea>
+          <Switch
+            checked={exportOpmlIncludeApiKey}
+            onChange={(event) => setExportOpmlIncludeApiKey(event.currentTarget.checked)}
+            label={t('export_opml_include_api_key', { defaultValue: 'Include API Key in OPML RSS links' })}
+          />
           <Group justify="flex-end">
             <Button variant="default" onClick={closeExportOpml}>
               {t('cancel')}
@@ -3816,6 +4147,114 @@ const UserSetting = () => {
               }}
             >
               {t('confirm')}
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
+
+      <Modal
+        opened={passkeyModalOpened}
+        onClose={closePasskeyModal}
+        size="lg"
+        title={t('manage_passkeys', { defaultValue: 'Manage Passkeys' })}
+      >
+        <Stack>
+          {!isWebAuthnSupported() ? (
+            <Alert color="orange">
+              WebAuthn / Passkeys require a modern browser over HTTPS (or localhost).
+            </Alert>
+          ) : null}
+
+          <Group align="flex-end">
+            <TextInput
+              style={{ flex: 1 }}
+              label={t('passkey_label_input', { defaultValue: 'Device / Passkey label' })}
+              placeholder="e.g. MacBook Touch ID"
+              value={passkeyLabel}
+              onChange={(e) => setPasskeyLabel(e.currentTarget.value)}
+            />
+            <Button
+              leftSection={<IconPlus size={14} />}
+              loading={passkeyRegistering}
+              disabled={!isWebAuthnSupported()}
+              onClick={handleRegisterPasskey}
+            >
+              {t('add_passkey', { defaultValue: 'Add Passkey' })}
+            </Button>
+          </Group>
+
+          <Divider />
+
+          {passkeysLoading ? (
+            <Text size="sm" c="dimmed">{t('loading')}...</Text>
+          ) : passkeys.length === 0 ? (
+            <Text size="sm" c="dimmed">
+              {t('no_passkeys', { defaultValue: 'No passkeys registered yet.' })}
+            </Text>
+          ) : (
+            <Table>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>Label</Table.Th>
+                  <Table.Th>Created</Table.Th>
+                  <Table.Th>Last Used</Table.Th>
+                  <Table.Th />
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {passkeys.map((pk) => (
+                  <Table.Tr key={pk.id}>
+                    <Table.Td>{pk.label}</Table.Td>
+                    <Table.Td>{pk.createdAt ? formatDateWithPattern(pk.createdAt, state.user?.dateFormat || DEFAULT_DATE_FORMAT) : '—'}</Table.Td>
+                    <Table.Td>{pk.lastUsedAt ? formatDateWithPattern(pk.lastUsedAt, state.user?.dateFormat || DEFAULT_DATE_FORMAT) : 'Never'}</Table.Td>
+                    <Table.Td>
+                      <ActionIcon color="red" variant="light" onClick={() => handleDeletePasskey(pk.id)}>
+                        <IconTrash size={14} />
+                      </ActionIcon>
+                    </Table.Td>
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </Table>
+          )}
+        </Stack>
+      </Modal>
+
+      <Modal
+        opened={podcastFooterOpened}
+        onClose={closePodcastFooter}
+        title={t('podcast_footer_label', { defaultValue: 'Podcast Description Footer' })}
+      >
+        <Stack>
+          <Switch
+            checked={podcastFooterEnabled}
+            onChange={(event) => setPodcastFooterEnabled(event.currentTarget.checked)}
+            label={t('enable_podcast_footer', { defaultValue: 'Append footer text to RSS descriptions' })}
+          />
+          <Textarea
+            label={t('podcast_footer_text_label', { defaultValue: 'Footer text' })}
+            placeholder="david888.com PigeonPod Host 提供"
+            minRows={3}
+            autosize
+            value={podcastFooterText}
+            onChange={(e) => setPodcastFooterText(e.currentTarget.value)}
+          />
+          <Checkbox
+            checked={podcastFooterApplyChannel}
+            onChange={(event) => setPodcastFooterApplyChannel(event.currentTarget.checked)}
+            label={t('podcast_footer_apply_channel', { defaultValue: 'Append to Channel / Playlist / Unified feed description' })}
+          />
+          <Checkbox
+            checked={podcastFooterApplyEpisode}
+            onChange={(event) => setPodcastFooterApplyEpisode(event.currentTarget.checked)}
+            label={t('podcast_footer_apply_episode', { defaultValue: 'Append to each Episode description' })}
+          />
+          <Group justify="flex-end" mt="md">
+            <Button variant="default" onClick={closePodcastFooter}>
+              {t('cancel')}
+            </Button>
+            <Button loading={podcastFooterSaving} onClick={savePodcastFooterSettings}>
+              {t('save')}
             </Button>
           </Group>
         </Stack>

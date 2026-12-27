@@ -14,6 +14,7 @@ import {
   IconBrandGithub,
   IconLanguage,
   IconLogout2,
+  IconBrandApplePodcast,
   IconMoon,
   IconSettings,
   IconSun,
@@ -102,7 +103,7 @@ function Header() {
             variant="default"
             size="sm"
             component="a"
-            href="https://github.com/aizhimou/PigeonPod/"
+            href="https://github.com/tbdavid2019/pigeon-pod"
             target="_blank"
           >
             <IconBrandGithub />
@@ -120,6 +121,12 @@ function Header() {
                   onClick={() => navigate('/user-setting')}
                 >
                   {t('header_account')}
+                </Menu.Item>
+                <Menu.Item
+                  leftSection={<IconBrandApplePodcast size={14} />}
+                  onClick={() => navigate('/pocketcasts')}
+                >
+                  {t('pocketcasts_menu', { defaultValue: 'Pocket Casts (Exp.)' })}
                 </Menu.Item>
                 {state.authEnabled ? (
                   <Menu.Item leftSection={<IconLogout2 size={14} />} onClick={logout}>

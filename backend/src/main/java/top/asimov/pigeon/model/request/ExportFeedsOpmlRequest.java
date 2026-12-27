@@ -7,6 +7,7 @@ import lombok.Data;
 public class ExportFeedsOpmlRequest {
 
   private List<FeedSelection> feeds;
+  private Boolean includeApiKey;
 
   @Data
   public static class FeedSelection {

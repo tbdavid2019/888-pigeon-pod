@@ -93,7 +93,7 @@ const VersionUpdateAlert = () => {
   const fetchLatestVersion = async () => {
     try {
       const response = await fetch(
-        'https://api.github.com/repos/aizhimou/pigeon-pod/releases/latest',
+        'https://api.github.com/repos/tbdavid2019/pigeon-pod/releases/latest',
         {
           headers: {
             Accept: 'application/vnd.github+json',

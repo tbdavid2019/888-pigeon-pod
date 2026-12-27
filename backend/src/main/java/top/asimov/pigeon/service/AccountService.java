@@ -381,6 +381,19 @@ public class AccountService {
    * @param enabled 是否启用
    * @return 是否启用
    */
+  public SystemConfig updatePublicRssSettings(Boolean publicRssEnabled, Boolean unifiedFeedPublic) {
+    return systemConfigService.updatePublicRssSettings(publicRssEnabled, unifiedFeedPublic);
+  }
+
+  public SystemConfig updatePodcastFooterSettings(Boolean enabled, String footerText,
+      Boolean applyChannel, Boolean applyEpisode) {
+    return systemConfigService.updatePodcastFooterSettings(enabled, footerText, applyChannel, applyEpisode);
+  }
+
+  public SystemConfig sanitizePublicConfig(SystemConfig config) {
+    return sanitizeSystemConfig(config);
+  }
+
   public boolean updateLoginCaptchaEnabled(Boolean enabled) {
     String userId = StpUtil.getLoginIdAsString();
     User user = userMapper.selectById(userId);
@@ -424,7 +437,10 @@ public class AccountService {
     }
 
     List<OpmlOutline> outlines = new ArrayList<>();
-    String apiKey = getApiKey();
+    boolean includeApiKey = request.getIncludeApiKey() != null
+        ? Boolean.TRUE.equals(request.getIncludeApiKey())
+        : !systemConfigService.isPublicRssEnabled();
+    String apiKey = includeApiKey ? getApiKey() : null;
     String baseUrl = appBaseUrlResolver.requireBaseUrl();
     for (ExportFeedsOpmlRequest.FeedSelection selection : selectedFeeds) {
       if (selection == null || !StringUtils.hasText(selection.getId())
@@ -850,10 +866,10 @@ public class AccountService {
   }
 
   private String buildRssUrl(FeedType feedType, String feedId, String baseUrl, String apiKey) {
-    if (feedType == FeedType.PLAYLIST) {
-      return baseUrl + "/api/rss/playlist/" + feedId + ".xml?apikey=" + apiKey;
-    }
-    return baseUrl + "/api/rss/" + feedId + ".xml?apikey=" + apiKey;
+    String path = feedType == FeedType.PLAYLIST
+        ? baseUrl + "/api/rss/playlist/" + feedId + ".xml"
+        : baseUrl + "/api/rss/" + feedId + ".xml";
+    return StringUtils.hasText(apiKey) ? path + "?apikey=" + apiKey : path;
   }
 
   private String resolveFeedTitle(String customTitle, String title, String fallbackId) {

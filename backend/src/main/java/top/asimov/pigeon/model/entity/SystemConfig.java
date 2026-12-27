@@ -76,6 +76,20 @@ public class SystemConfig {
   private String unifiedFeedLanguage;
   private LocalDateTime unifiedFeedUpdatedAt;
 
+  private Boolean publicRssEnabled;
+  private Boolean unifiedFeedPublic;
+
+  private Boolean podcastFooterEnabled;
+  private String podcastFooterText;
+  private Boolean podcastFooterApplyChannel;
+  private Boolean podcastFooterApplyEpisode;
+
+  private Boolean ytDlpAutoUpdateEnabled;
+  private String ytDlpAutoUpdateChannel;
+  private Integer ytDlpAutoUpdateIntervalHours;
+  private LocalDateTime ytDlpLastCheckedAt;
+  private String ytDlpLatestVersion;
+
   private LocalDateTime createdAt;
   private LocalDateTime updatedAt;
 

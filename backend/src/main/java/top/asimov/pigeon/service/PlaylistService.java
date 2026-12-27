@@ -148,6 +148,21 @@ public class PlaylistService extends AbstractFeedService<Playlist> {
     return appBaseUrlResolver.requireBaseUrl() + "/api/rss/playlist/" + playlistId + ".xml?apikey=" + apiKey;
   }
 
+  public String getPlaylistPublicRssFeedUrl(String playlistId) {
+    Playlist playlist = playlistMapper.selectById(playlistId);
+    if (ObjectUtils.isEmpty(playlist)) {
+      throw new BusinessException(
+          messageSource.getMessage("playlist.not.found", new Object[]{playlistId},
+              LocaleContextHolder.getLocale()));
+    }
+    return appBaseUrlResolver.requireBaseUrl() + "/api/rss/playlist/" + playlistId + ".xml";
+  }
+
+  public boolean isPublicLinkEnabled(String playlistId) {
+    Playlist playlist = playlistMapper.selectById(playlistId);
+    return playlist != null && Boolean.TRUE.equals(playlist.getPublicLinkEnabled());
+  }
+
   @Override
   protected void applyAdditionalMutableFields(Playlist existingFeed, Playlist configuration) {
     if (configuration == null) {

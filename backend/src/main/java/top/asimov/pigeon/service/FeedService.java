@@ -110,6 +110,43 @@ public class FeedService {
     return appBaseUrlResolver.requireBaseUrl() + "/api/rss/all.xml?apikey=" + apiKey;
   }
 
+  public Map<String, Object> getSubscribeInfo(FeedType type, String id) {
+    Feed feed = detail(type, id);
+    String publicUrl = switch (type) {
+      case CHANNEL -> channelService.getChannelPublicRssFeedUrl(id);
+      case PLAYLIST -> playlistService.getPlaylistPublicRssFeedUrl(id);
+    };
+    String privateUrl = getSubscribeUrl(type, id);
+    Map<String, Object> info = new HashMap<>();
+    info.put("privateUrl", privateUrl);
+    info.put("publicUrl", publicUrl);
+    info.put("publicEnabled", feed != null && Boolean.TRUE.equals(feed.getPublicLinkEnabled()));
+    info.put("globalPublicRssEnabled", systemConfigService.isPublicRssEnabled());
+    return info;
+  }
+
+  public Map<String, Object> getUnifiedSubscribeInfo() {
+    Map<String, Object> info = new HashMap<>();
+    info.put("privateUrl", getUnifiedSubscribeUrl());
+    info.put("publicUrl", appBaseUrlResolver.requireBaseUrl() + "/api/rss/all.xml");
+    info.put("publicEnabled", systemConfigService.isUnifiedFeedPublic());
+    info.put("globalPublicRssEnabled", systemConfigService.isPublicRssEnabled());
+    return info;
+  }
+
+  public Map<String, Object> updatePublicLink(FeedType type, String id, boolean enabled) {
+    switch (type) {
+      case CHANNEL -> channelService.updatePublicLinkEnabled(id, enabled);
+      case PLAYLIST -> playlistService.updatePublicLinkEnabled(id, enabled);
+    }
+    return getSubscribeInfo(type, id);
+  }
+
+  public Map<String, Object> updateUnifiedPublicLink(boolean enabled) {
+    systemConfigService.updatePublicRssSettings(null, enabled);
+    return getUnifiedSubscribeInfo();
+  }
+
   public Map<String, Object> unifiedDetail() {
     SystemConfig config = systemConfigService.getCurrentConfig();
     Map<String, Object> detail = new HashMap<>();
@@ -122,6 +159,7 @@ public class FeedService {
     detail.put("autoDownloadEnabled", true);
 
     if (config != null) {
+      detail.put("publicLinkEnabled", Boolean.TRUE.equals(config.getUnifiedFeedPublic()));
       if (StringUtils.hasText(config.getUnifiedFeedCustomTitle())) {
         detail.put("customTitle", config.getUnifiedFeedCustomTitle());
       }

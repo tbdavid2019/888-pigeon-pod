@@ -12,6 +12,7 @@ import Forbidden from './pages/Forbidden/index.jsx';
 import ChannelDetail from './pages/Feed/index.jsx';
 import DashboardEpisodes from './pages/DashboardEpisodes/index.jsx';
 import ShareEpisode from './pages/ShareEpisode/index.jsx';
+import PocketCastsPage from './pages/PocketCasts/index.jsx';
 
 function App() {
   const contextValue = useContext(UserContext);
@@ -66,6 +67,7 @@ function App() {
         <Route path="/" element={<Layout />}>
           <Route index element={<Home />} />
           <Route path="user-setting" element={<UserSetting />} />
+          <Route path="pocketcasts" element={<PocketCastsPage />} />
           <Route path="/dashboard/episodes/:status" element={<DashboardEpisodes />} />
           <Route path="/:type/:feedId" element={<ChannelDetail />} />
 

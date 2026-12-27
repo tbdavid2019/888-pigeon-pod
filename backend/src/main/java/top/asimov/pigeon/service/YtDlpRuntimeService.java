@@ -1,6 +1,18 @@
 package top.asimov.pigeon.service;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.net.InetSocketAddress;
+import java.net.ProxySelector;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.Iterator;
+import org.springframework.beans.factory.annotation.Autowired;
+import top.asimov.pigeon.config.OutboundProxyHolder;
+import top.asimov.pigeon.model.entity.SystemConfig;
 import jakarta.annotation.PostConstruct;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -44,8 +56,12 @@ public class YtDlpRuntimeService {
   private static final int VERSION_CHECK_TIMEOUT_SECONDS = 20;
   private static final int LOG_TAIL_MAX_LENGTH = 8000;
 
+  private static final String PYPI_YT_DLP_JSON_URL = "https://pypi.org/pypi/yt-dlp/json";
+
   private final ObjectMapper objectMapper;
   private final Executor taskExecutor;
+  private final SystemConfigService systemConfigService;
+  private final OutboundProxyHolder outboundProxyHolder;
   private final AtomicBoolean updateRunning = new AtomicBoolean(false);
 
   @Value("${pigeon.yt-dlp.managed-root:/data/tools/yt-dlp}")
@@ -61,8 +77,18 @@ public class YtDlpRuntimeService {
 
   public YtDlpRuntimeService(ObjectMapper objectMapper,
       @Qualifier("channelSyncTaskExecutor") Executor taskExecutor) {
+    this(objectMapper, taskExecutor, null, null);
+  }
+
+  @Autowired
+  public YtDlpRuntimeService(ObjectMapper objectMapper,
+      @Qualifier("channelSyncTaskExecutor") Executor taskExecutor,
+      SystemConfigService systemConfigService,
+      OutboundProxyHolder outboundProxyHolder) {
     this.objectMapper = objectMapper;
     this.taskExecutor = taskExecutor;
+    this.systemConfigService = systemConfigService;
+    this.outboundProxyHolder = outboundProxyHolder;
     this.status = defaultStatus();
   }
 
@@ -87,18 +113,151 @@ public class YtDlpRuntimeService {
     YtDlpResolvedRuntime resolvedRuntime = resolveExecutionRuntime();
     Path activeManagedPath = resolveCurrentVersionPath();
     YtDlpUpdateStatusResponse current = copyStatus(status);
+    SystemConfig sysConfig = systemConfigService != null ? systemConfigService.getCurrentConfig() : null;
+    String autoChannel = sysConfig != null && StringUtils.hasText(sysConfig.getYtDlpAutoUpdateChannel())
+        ? sysConfig.getYtDlpAutoUpdateChannel() : "stable";
+    String latestVersion = sysConfig != null ? sysConfig.getYtDlpLatestVersion() : null;
+    boolean updateAvailable = isNewerVersion(resolvedRuntime.version(), latestVersion);
+
     return YtDlpRuntimeInfoResponse.builder()
         .managedRoot(managedRootPath().toString())
         .managedReady(ready)
         .mode(resolvedRuntime.mode())
         .version(resolvedRuntime.version())
         .channel(current != null && StringUtils.hasText(current.getChannel()) ? current.getChannel()
-            : "stable")
+            : autoChannel)
         .activeRuntimeKey(resolveRuntimeKey(resolvedRuntime.mode(), activeManagedPath))
         .updating(updateRunning.get())
         .availableRuntimes(listAvailableRuntimes(activeManagedPath))
         .status(current)
+        .autoUpdateEnabled(sysConfig != null && Boolean.TRUE.equals(sysConfig.getYtDlpAutoUpdateEnabled()))
+        .autoUpdateChannel(autoChannel)
+        .autoUpdateIntervalHours(sysConfig != null && sysConfig.getYtDlpAutoUpdateIntervalHours() != null
+            ? sysConfig.getYtDlpAutoUpdateIntervalHours() : 24)
+        .lastCheckedAt(sysConfig != null ? sysConfig.getYtDlpLastCheckedAt() : null)
+        .latestVersion(latestVersion)
+        .updateAvailable(updateAvailable)
         .build();
+  }
+
+  public YtDlpRuntimeInfoResponse checkLatestVersion(String rawChannel) {
+    String channel = StringUtils.hasText(rawChannel)
+        ? normalizeChannel(rawChannel)
+        : (systemConfigService != null && StringUtils.hasText(systemConfigService.getCurrentConfig().getYtDlpAutoUpdateChannel())
+            ? systemConfigService.getCurrentConfig().getYtDlpAutoUpdateChannel()
+            : "stable");
+    String latest = fetchLatestVersionFromPypi(channel);
+    if (systemConfigService != null) {
+      systemConfigService.recordYtDlpCheckResult(latest, LocalDateTime.now());
+    }
+    log.info("[yt-dlp-runtime] version check completed: channel={} latestVersion={}", channel, latest);
+    return getRuntimeInfo();
+  }
+
+  public YtDlpRuntimeInfoResponse updateAutoUpdateConfig(Boolean enabled, String channel,
+      Integer intervalHours) {
+    if (systemConfigService == null) {
+      throw new BusinessException("SystemConfigService unavailable");
+    }
+    systemConfigService.updateYtDlpAutoUpdateSettings(enabled, channel, intervalHours);
+    return getRuntimeInfo();
+  }
+
+  String fetchLatestVersionFromPypi(String channel) {
+    try {
+      HttpClient client = buildHttpClient();
+      HttpRequest request = HttpRequest.newBuilder()
+          .uri(URI.create(PYPI_YT_DLP_JSON_URL))
+          .timeout(Duration.ofSeconds(20))
+          .header("Accept", "application/json")
+          .GET()
+          .build();
+      HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+      if (response.statusCode() < 200 || response.statusCode() >= 300) {
+        throw new BusinessException("PyPI returned HTTP " + response.statusCode());
+      }
+      return parseLatestVersionFromPypiJson(response.body(), channel);
+    } catch (BusinessException e) {
+      throw e;
+    } catch (Exception e) {
+      throw new BusinessException("Failed to check yt-dlp latest version: " + e.getMessage());
+    }
+  }
+
+  String parseLatestVersionFromPypiJson(String jsonBody, String channel) throws IOException {
+    JsonNode rootNode = objectMapper.readTree(jsonBody);
+    String stableVersion = rootNode.path("info").path("version").asText(null);
+    if (!"nightly".equalsIgnoreCase(channel)) {
+      if (!StringUtils.hasText(stableVersion)) {
+        throw new BusinessException("Unable to read yt-dlp version from PyPI");
+      }
+      return stableVersion.trim();
+    }
+    JsonNode releasesNode = rootNode.path("releases");
+    String bestVersion = stableVersion;
+    Iterator<String> fieldNames = releasesNode.fieldNames();
+    while (fieldNames.hasNext()) {
+      String candidate = fieldNames.next();
+      if (StringUtils.hasText(candidate) && isNewerVersion(bestVersion, candidate)) {
+        bestVersion = candidate;
+      }
+    }
+    if (!StringUtils.hasText(bestVersion)) {
+      throw new BusinessException("Unable to resolve nightly yt-dlp version from PyPI");
+    }
+    return bestVersion.trim();
+  }
+
+  static boolean isNewerVersion(String currentVersion, String candidateVersion) {
+    if (!StringUtils.hasText(candidateVersion)) {
+      return false;
+    }
+    if (!StringUtils.hasText(currentVersion)) {
+      return true;
+    }
+    String[] currentParts = normalizeVersionParts(currentVersion);
+    String[] candidateParts = normalizeVersionParts(candidateVersion);
+    int len = Math.max(currentParts.length, candidateParts.length);
+    for (int i = 0; i < len; i++) {
+      long cur = i < currentParts.length ? parseNumericPart(currentParts[i]) : 0L;
+      long cand = i < candidateParts.length ? parseNumericPart(candidateParts[i]) : 0L;
+      if (cand > cur) {
+        return true;
+      }
+      if (cand < cur) {
+        return false;
+      }
+    }
+    return false;
+  }
+
+  private static String[] normalizeVersionParts(String version) {
+    String cleaned = version.trim().replaceAll("[^0-9.]", ".");
+    return cleaned.split("\\.+");
+  }
+
+  private static long parseNumericPart(String part) {
+    if (!StringUtils.hasText(part)) {
+      return 0L;
+    }
+    try {
+      return Long.parseLong(part);
+    } catch (NumberFormatException e) {
+      return 0L;
+    }
+  }
+
+  private HttpClient buildHttpClient() {
+    HttpClient.Builder builder = HttpClient.newBuilder()
+        .connectTimeout(Duration.ofSeconds(15))
+        .followRedirects(HttpClient.Redirect.NORMAL);
+    if (outboundProxyHolder != null) {
+      OutboundProxyHolder.OutboundProxySettings proxy = outboundProxyHolder.current();
+      if (proxy != null && proxy.enabled() && StringUtils.hasText(proxy.host()) && proxy.port() > 0) {
+        builder.proxy(ProxySelector.of(new InetSocketAddress(proxy.host(), proxy.port())));
+      }
+    }
+    return builder.build();
   }
 
   public YtDlpUpdateStatusResponse getUpdateStatus() {
