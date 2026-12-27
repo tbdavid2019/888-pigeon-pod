@@ -764,7 +764,7 @@ const GlobalPlayer = () => {
               source={videoSource}
               options={videoOptions}
               style={{
-                '--plyr-color-main': '#228be6',
+                '--plyr-color-main': '#ffb010',
               }}
             />
           )}
@@ -782,11 +782,13 @@ const GlobalPlayer = () => {
             left: 0,
             right: 0,
             zIndex: 200,
-            backgroundColor: isDark ? 'rgba(24, 24, 27, 0.94)' : 'rgba(255, 255, 255, 0.94)',
+            backgroundColor: isDark
+              ? 'rgba(19, 39, 60, 0.94)'
+              : 'rgba(255, 249, 232, 0.94)',
             backdropFilter: 'blur(20px) saturate(140%)',
             WebkitBackdropFilter: 'blur(20px) saturate(140%)',
-            borderTop: `1px solid ${isDark ? 'rgba(63, 63, 70, 0.7)' : 'rgba(228, 228, 231, 0.9)'}`,
-            boxShadow: '0 -10px 35px -5px rgba(0, 0, 0, 0.12)',
+            borderTop: `1px solid ${isDark ? '#2b4a6b' : '#d6bc7c'}`,
+            boxShadow: '0 -10px 35px -5px rgba(12, 25, 39, 0.16)',
             padding: isSmallScreen
               ? '6px 12px max(8px, env(safe-area-inset-bottom))'
               : '8px 24px max(10px, env(safe-area-inset-bottom))',
@@ -939,7 +941,6 @@ const GlobalPlayer = () => {
                     size={isSmallScreen ? 40 : 44}
                     radius="xl"
                     variant="filled"
-                    color="blue"
                     onClick={togglePlayPause}
                     aria-label={
                       isPlaying
@@ -947,11 +948,11 @@ const GlobalPlayer = () => {
                         : t('play', { defaultValue: 'Play' })
                     }
                     style={{
-                      boxShadow: '0 4px 14px rgba(34, 139, 230, 0.35)',
+                      boxShadow: '0 4px 14px var(--d8-primary-glow)',
                     }}
                   >
                     {isBuffering ? (
-                      <Loader size={18} color="white" />
+                      <Loader size={18} color="var(--d8-primary-contrast)" />
                     ) : isPlaying ? (
                       <IconPlayerPauseFilled size={20} />
                     ) : (

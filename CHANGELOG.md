@@ -7,6 +7,7 @@ Detailed bilingual release notes per version are also maintained under [`dev-doc
 
 | Version | Date | Highlights | Release Notes |
 | --- | --- | --- | --- |
+| **v1.37.1** | 2026-12-28 | `david888.com` visual theme (Saffron Gold `#FFB010`, Deep Blue `#17324D`, Warm Cream `#FFF0CC` / Ocean Navy `#0C1927` dark mode) + `JetBrains Mono` & `Noto Sans TC` typography | [v1.37.1](dev-docs/release-notes/v1.37.1_2026-12-28.md) |
 | **v1.37.0** | 2026-12-27 | Built-in Streamable HTTP MCP Server (`/mcp`), dynamic `SKILL.md` / `llms.txt` discovery, API Key Bearer/Header auth across all REST endpoints, partial `PATCH` feed config, Pocket Casts SSO Web JWT Token login | [v1.37.0](dev-docs/release-notes/v1.37.0_2026-12-27.md) |
 | **v1.36.0** | 2026-12-27 | AI Global Taxonomy Discovery (scan full subscription catalog before tagging), async 3-worker Full Scan with live progress bar, zero-friction Save & Scan actions | [v1.36.0](dev-docs/release-notes/v1.36.0_2026-12-27.md) |
 | **v1.35.1** | 2026-12-27 | Fix `/login` white-screen crash (`loginWithPasskey` scope bug) and add fingerprint icon to Passkey button | [v1.35.1](dev-docs/release-notes/v1.35.1_2026-12-27.md) |
@@ -19,6 +20,15 @@ Detailed bilingual release notes per version are also maintained under [`dev-doc
 | **v1.31.0** | 2026-10-09 | Upstream baseline release (`aizhimou/pigeon-pod`) | [v1.31.0](dev-docs/release-notes/v1.31.0_2026-10-09.md) |
 
 ---
+
+## [1.37.1] - 2026-12-28
+
+### Changed & Styled
+- **`david888.com` Color System (`frontend/src/theme/david888.css`, `main.jsx`, `Header.jsx`, `LoginForm.jsx`, `GlobalPlayer/index.jsx`)**:
+  - Matched `david888.com`'s Saffron Gold (`#FFB010`), Deep Navy (`#17324D`), Warm Cream canvas (`#FFF0CC` / `#FFF9E8`), Warm Ink (`#2B251A`), and border (`#D6BC7C`) in Light Mode, plus Deep Ocean Navy (`#0C1927` / `#13273C` / `#1B3450` / `#2B4A6B` / Saffron `#FFB010`) in Dark Mode.
+  - Styled the sticky header after `david888.com`, updated `LoginForm` primary sign-in CTA, and aligned the frosted-glass bottom player bar & video Plyr highlight with `david888` tokens.
+- **Google Fonts Typography (`frontend/index.html`, `main.jsx`, `david888.css`)**:
+  - Loaded `JetBrains Mono` (400–800) for English/numbers and `Noto Sans TC` (400/500/700/900) for Traditional Chinese / CJK, with `font-size-adjust: from-font` (and `@supports` fallback) for balanced mixed-script sizing.
 
 ## [1.37.0] - 2026-12-27
 

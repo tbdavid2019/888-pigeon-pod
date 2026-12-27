@@ -52,11 +52,20 @@ function Header() {
   }
 
   return (
-    <Paper shadow="xs" p={5} pos="sticky" style={{ top: 0, zIndex: 100, position: 'sticky' }}>
+    <Paper
+      className="d8-header"
+      shadow="xs"
+      p={6}
+      pos="sticky"
+      radius={0}
+      style={{ top: 0, zIndex: 100, position: 'sticky' }}
+    >
       <Group justify="space-between" mx={isSmallScreen ? 'xs' : 'xl'}>
         <Group gap="xs" mr={10} onClick={() => navigate('/')} style={{ cursor: 'pointer' }}>
-          <Image src={logo} w={40} referrerPolicy="no-referrer"></Image>
-          {/*<Title order={4}>{t('header_title')}</Title>*/}
+          <Image src={logo} w={38} referrerPolicy="no-referrer"></Image>
+          <Text fw={800} size="sm" style={{ letterSpacing: '-0.02em', color: 'var(--d8-header-ink)' }}>
+            PigeonPod
+          </Text>
         </Group>
         <Group>
           <Menu>
@@ -95,12 +104,13 @@ function Header() {
               </Menu.Item>
             </Menu.Dropdown>
           </Menu>
-          <ActionIcon variant="default" size="sm">
-            {'dark' === computedColorScheme ? (
-              <IconSun onClick={toggleColorScheme} />
-            ) : (
-              <IconMoon onClick={toggleColorScheme} />
-            )}
+          <ActionIcon
+            variant="default"
+            size="sm"
+            onClick={toggleColorScheme}
+            aria-label="Toggle color scheme"
+          >
+            {'dark' === computedColorScheme ? <IconSun /> : <IconMoon />}
           </ActionIcon>
           <ActionIcon
             variant="default"

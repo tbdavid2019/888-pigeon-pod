@@ -238,12 +238,7 @@ const LoginForm = () => {
                 />
               </Group>
             ) : null}
-            <Button
-              type="submit"
-              variant="gradient"
-              loading={loading}
-              gradient={{ from: '#ae2140', to: '#f28b96', deg: 1 }}
-            >
+            <Button type="submit" variant="filled" loading={loading}>
               {t('login')}
             </Button>
             <Divider label={t('or', { defaultValue: 'OR' })} labelPosition="center" />

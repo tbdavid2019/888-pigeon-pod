@@ -1,0 +1,207 @@
+/* david888.com Visual Design System & Typography for PigeonPod */
+
+:root {
+  --d8-saffron: #ffb010;
+  --d8-saffron-hover: #f2a600;
+  --d8-saffron-light: #fff0cc;
+  --d8-deep-blue: #17324d;
+  --d8-deep-blue-dark: #0f2337;
+  --d8-clay: #a9471d;
+  --d8-warm-cream: #fff9e8;
+  --d8-canvas: #fff0cc;
+  --d8-ink: #2b251a;
+
+  --d8-bg-base: var(--d8-canvas);
+  --d8-bg-surface: var(--d8-warm-cream);
+  --d8-bg-elevated: #fffefa;
+  --d8-border-color: #d6bc7c;
+  --d8-border-hover: var(--d8-deep-blue);
+  --d8-primary: var(--d8-deep-blue);
+  --d8-primary-hover: var(--d8-deep-blue-dark);
+  --d8-primary-contrast: #fffefa;
+  --d8-primary-glow: rgba(23, 50, 77, 0.22);
+  --d8-text-main: var(--d8-ink);
+  --d8-text-muted: #594e36;
+  --d8-bg-header: var(--d8-saffron);
+  --d8-header-border: var(--d8-deep-blue);
+  --d8-header-ink: #17324d;
+
+  color-scheme: light;
+}
+
+[data-mantine-color-scheme='dark'] {
+  --d8-saffron: #ffb010;
+  --d8-saffron-hover: #ffc03d;
+  --d8-saffron-light: rgba(255, 176, 16, 0.16);
+  --d8-deep-blue: #17324d;
+  --d8-deep-blue-dark: #0b1826;
+  --d8-clay: #f08354;
+  --d8-warm-cream: #152a40;
+  --d8-canvas: #0c1927;
+  --d8-ink: #fff9e8;
+
+  --d8-bg-base: #0c1927;
+  --d8-bg-surface: #13273c;
+  --d8-bg-elevated: #1b3450;
+  --d8-border-color: #2b4a6b;
+  --d8-border-hover: #ffb010;
+  --d8-primary: #ffb010;
+  --d8-primary-hover: #ffc03d;
+  --d8-primary-contrast: #0c1927;
+  --d8-primary-glow: rgba(255, 176, 16, 0.28);
+  --d8-text-main: #fff9e8;
+  --d8-text-muted: #cbd5e1;
+  --d8-bg-header: #13273c;
+  --d8-header-border: #2b4a6b;
+  --d8-header-ink: #fff9e8;
+
+  color-scheme: dark;
+}
+
+html,
+body {
+  font-family:
+    'JetBrains Mono',
+    'Noto Sans TC',
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+  font-size-adjust: from-font;
+  line-height: 1.55;
+  background-color: var(--d8-bg-base);
+  color: var(--d8-text-main);
+  transition:
+    background-color 0.25s ease,
+    color 0.25s ease;
+}
+
+@supports not (font-size-adjust: from-font) {
+  html,
+  body {
+    line-height: 1.65;
+  }
+}
+
+code,
+kbd,
+samp,
+pre {
+  font-family: 'JetBrains Mono', 'Noto Sans TC', monospace;
+}
+
+/* Map david888 tokens onto Mantine v8 surface, text, border, and primary variables */
+:root[data-mantine-color-scheme='light'] {
+  --mantine-color-body: var(--d8-bg-base);
+  --mantine-color-text: var(--d8-text-main);
+  --mantine-color-dimmed: var(--d8-text-muted);
+  --mantine-color-default: var(--d8-bg-surface);
+  --mantine-color-default-hover: var(--d8-saffron-light);
+  --mantine-color-default-color: var(--d8-text-main);
+  --mantine-color-default-border: var(--d8-border-color);
+  --mantine-primary-color-filled: var(--d8-primary);
+  --mantine-primary-color-filled-hover: var(--d8-primary-hover);
+  --mantine-primary-color-contrast: var(--d8-primary-contrast);
+  --mantine-primary-color-light: rgba(23, 50, 77, 0.1);
+  --mantine-primary-color-light-hover: rgba(23, 50, 77, 0.16);
+  --mantine-primary-color-light-color: var(--d8-deep-blue);
+  --mantine-color-anchor: var(--d8-deep-blue);
+}
+
+:root[data-mantine-color-scheme='dark'] {
+  --mantine-color-body: var(--d8-bg-base);
+  --mantine-color-text: var(--d8-text-main);
+  --mantine-color-dimmed: var(--d8-text-muted);
+  --mantine-color-default: var(--d8-bg-surface);
+  --mantine-color-default-hover: var(--d8-bg-elevated);
+  --mantine-color-default-color: var(--d8-text-main);
+  --mantine-color-default-border: var(--d8-border-color);
+  --mantine-primary-color-filled: var(--d8-primary);
+  --mantine-primary-color-filled-hover: var(--d8-primary-hover);
+  --mantine-primary-color-contrast: var(--d8-primary-contrast);
+  --mantine-primary-color-light: rgba(255, 176, 16, 0.16);
+  --mantine-primary-color-light-hover: rgba(255, 176, 16, 0.24);
+  --mantine-primary-color-light-color: var(--d8-saffron);
+  --mantine-color-anchor: var(--d8-saffron);
+}
+
+/* Harmonize Paper / Card / Modal / Drawer / Popover / Input surfaces with david888 palette */
+.mantine-Paper-root,
+.mantine-Card-root,
+.mantine-Modal-content,
+.mantine-Menu-dropdown,
+.mantine-Popover-dropdown {
+  background-color: var(--d8-bg-surface);
+  border-color: var(--d8-border-color);
+}
+
+.mantine-Modal-header {
+  background-color: var(--d8-bg-surface);
+}
+
+.mantine-Input-input,
+.mantine-Select-input,
+.mantine-MultiSelect-input,
+.mantine-Textarea-input {
+  background-color: var(--d8-bg-elevated);
+  border-color: var(--d8-border-color);
+  color: var(--d8-text-main);
+}
+
+.mantine-Input-input:focus,
+.mantine-Input-input:focus-within,
+.mantine-Select-input:focus,
+.mantine-Textarea-input:focus {
+  border-color: var(--d8-border-hover);
+}
+
+.mantine-SegmentedControl-root {
+  background-color: var(--d8-bg-elevated);
+  border: 1px solid var(--d8-border-color);
+}
+
+.mantine-SegmentedControl-indicator {
+  background-color: var(--d8-saffron);
+}
+
+:root[data-mantine-color-scheme='light'] .mantine-SegmentedControl-label[data-active] {
+  color: #17324d;
+  font-weight: 700;
+}
+
+:root[data-mantine-color-scheme='dark'] .mantine-SegmentedControl-label[data-active] {
+  color: #0c1927;
+  font-weight: 700;
+}
+
+.mantine-Table-table thead tr {
+  background-color: var(--d8-bg-elevated);
+}
+
+.mantine-Table-tr {
+  border-color: var(--d8-border-color);
+}
+
+/* Top navigation bar styled directly after david888.com */
+.d8-header {
+  background-color: var(--d8-bg-header) !important;
+  border-bottom: 2px solid var(--d8-header-border);
+  color: var(--d8-header-ink);
+}
+
+/* Feed cards & stat cards crisp hover accent matching david888.com */
+.feed-card-hover:hover,
+.statistics-card-clickable:hover {
+  border-color: var(--d8-border-hover) !important;
+  box-shadow: 0 6px 18px var(--d8-primary-glow);
+}
+
+/* Forced colors high-contrast safety */
+@media (forced-colors: active) {
+  .d8-header,
+  .mantine-Paper-root,
+  .mantine-Card-root {
+    border: 1px solid CanvasText;
+  }
+}
