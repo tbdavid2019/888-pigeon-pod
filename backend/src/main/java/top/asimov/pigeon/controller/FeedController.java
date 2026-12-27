@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.util.Map;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -98,6 +99,13 @@ public class FeedController {
     payload.remove("customCoverExt");
     FeedType feedType = feedService.resolveType(type);
     return SaResult.data(feedService.updateConfig(feedType, id, payload));
+  }
+
+  @SaCheckRole("admin")
+  @PatchMapping("/{type}/config/{id}")
+  public SaResult patchConfig(@PathVariable String type, @PathVariable String id,
+      @RequestBody Map<String, Object> payload) {
+    return SaResult.data(feedService.patchConfig(type, id, payload));
   }
 
   @SaCheckRole("admin")

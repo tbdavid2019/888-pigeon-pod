@@ -7,6 +7,7 @@ Detailed bilingual release notes per version are also maintained under [`dev-doc
 
 | Version | Date | Highlights | Release Notes |
 | --- | --- | --- | --- |
+| **v1.37.0** | 2026-12-27 | Built-in Streamable HTTP MCP Server (`/mcp`), dynamic `SKILL.md` / `llms.txt` discovery, API Key Bearer/Header auth across all REST endpoints, partial `PATCH` feed config, Pocket Casts SSO Web JWT Token login | [v1.37.0](dev-docs/release-notes/v1.37.0_2026-12-27.md) |
 | **v1.36.0** | 2026-12-27 | AI Global Taxonomy Discovery (scan full subscription catalog before tagging), async 3-worker Full Scan with live progress bar, zero-friction Save & Scan actions | [v1.36.0](dev-docs/release-notes/v1.36.0_2026-12-27.md) |
 | **v1.35.1** | 2026-12-27 | Fix `/login` white-screen crash (`loginWithPasskey` scope bug) and add fingerprint icon to Passkey button | [v1.35.1](dev-docs/release-notes/v1.35.1_2026-12-27.md) |
 | **v1.35.0** | 2026-12-27 | Configurable OpenAI-compatible LLM (`llm.glsoft.ai/v1` `group/lite` preset & custom providers), closed-vocabulary pre-defined `feed_tag` taxonomy, tag-filtered bundles, feed/episode AI summaries | [v1.35.0](dev-docs/release-notes/v1.35.0_2026-12-27.md) |
@@ -18,6 +19,20 @@ Detailed bilingual release notes per version are also maintained under [`dev-doc
 | **v1.31.0** | 2026-10-09 | Upstream baseline release (`aizhimou/pigeon-pod`) | [v1.31.0](dev-docs/release-notes/v1.31.0_2026-10-09.md) |
 
 ---
+
+## [1.37.0] - 2026-12-27
+
+### Added & Improved
+- **Built-in Streamable HTTP MCP Server (`McpController`, `McpService`)**:
+  - Exposed `/mcp` (MCP JSON-RPC 2.0 `2025-03-26` & `2024-11-05`) with 14 typed tools (`pigeon_status`, `pigeon_list_feeds`, `pigeon_get_feed`, `pigeon_preview_feed`, `pigeon_add_feed`, `pigeon_update_feed_config`, `pigeon_set_feed_access_mode`, `pigeon_refresh_feed`, `pigeon_delete_feed`, `pigeon_list_episodes`, `pigeon_episode_action`, `pigeon_list_tags`, `pigeon_manage_bundle`, `pigeon_analyze_feed`) and `pigeonpod://skill.md` resource.
+- **Dynamic Agent Discovery (`AgentDiscoveryController`, `AgentDiscoveryService`)**:
+  - Exposed public zero-secret `/skill.md`, `/api/skill.md`, `/.well-known/skill.md`, and `/llms.txt` documents tailored for **OpenClaw**, **Muse**, and MCP clients, dynamically reflecting the instance's `Base URL` and version.
+- **Global API Key Authentication & Partial Feed Patch (`ApiKeyAuthInterceptor`, `SaTokenConfigure`, `FeedController.patchConfig`)**:
+  - Authenticated `/api/**` and `/mcp` statelessly via `Authorization: Bearer <API_KEY>`, `X-API-Key: <API_KEY>`, or `?apikey=<API_KEY>` using Sa-Token `switchTo`/`endSwitch`.
+  - Added `PATCH /api/feed/{type}/config/{id}` so external agents can safely adjust selected parameters without overwriting unspecified settings.
+- **Settings Agent Integration Card & Pocket Casts Google/Apple SSO Support (`Setting/index.jsx`, `PocketCastsService`, `PocketCasts/index.jsx`)**:
+  - Added one-click copy buttons in **Settings -> Account** for MCP URL, `SKILL.md` URL, MCP JSON config, and Muse/OpenClaw prompt.
+  - Added `POST /api/pocketcasts/connect-token` and Web JWT Token mode + Google/Apple SSO password-reset guidance in the Pocket Casts page.
 
 ## [1.36.0] - 2026-12-27
 

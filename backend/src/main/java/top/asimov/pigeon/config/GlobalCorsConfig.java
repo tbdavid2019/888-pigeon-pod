@@ -26,8 +26,14 @@ public class GlobalCorsConfig {
     config.setAllowCredentials(false);
 
     UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
-    // 对 /media 路径生效
+    // 对 /media、/mcp 及 agent discovery 路径生效
     source.registerCorsConfiguration("/media/**", config);
+    source.registerCorsConfiguration("/mcp", config);
+    source.registerCorsConfiguration("/mcp/**", config);
+    source.registerCorsConfiguration("/skill.md", config);
+    source.registerCorsConfiguration("/api/skill.md", config);
+    source.registerCorsConfiguration("/llms.txt", config);
+    config.addExposedHeader("Mcp-Session-Id");
 
     return new CorsFilter(source);
   }

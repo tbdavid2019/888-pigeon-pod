@@ -77,27 +77,88 @@ public class PocketCastsService {
 
     String trimmedEmail = email.trim();
     String token = authenticate(trimmedEmail, password);
+    return saveConnectedAccount(userId, trimmedEmail, token);
+  }
 
+  /**
+   * Connects Pocket Casts using a web player Bearer JWT directly (useful for Google/Apple SSO
+   * accounts that do not yet have a separate Pocket Casts password).
+   */
+  @Transactional
+  public Map<String, Object> connectWithToken(String userId, String rawToken, String email) {
+    if (!StringUtils.hasText(rawToken)) {
+      throw new BusinessException("Pocket Casts web player token is required");
+    }
+    String token = rawToken.trim();
+    if (token.length() > 7 && token.substring(0, 7).equalsIgnoreCase("Bearer ")) {
+      token = token.substring(7).trim();
+    }
+    verifyToken(token);
+    String resolvedEmail = StringUtils.hasText(email) ? email.trim() : extractEmailFromJwt(token);
+    if (!StringUtils.hasText(resolvedEmail)) {
+      resolvedEmail = "sso-token-user";
+    }
+    return saveConnectedAccount(userId, resolvedEmail, token);
+  }
+
+  private Map<String, Object> saveConnectedAccount(String userId, String email, String token) {
     UserPocketCasts existing = findByUserId(userId);
     LocalDateTime now = LocalDateTime.now();
     if (existing == null) {
       UserPocketCasts created = UserPocketCasts.builder()
           .id(UUID.randomUUID().toString())
           .userId(userId)
-          .email(trimmedEmail)
+          .email(email)
           .token(token)
           .createdAt(now)
           .updatedAt(now)
           .build();
       userPocketCastsMapper.insert(created);
     } else {
-      existing.setEmail(trimmedEmail);
+      existing.setEmail(email);
       existing.setToken(token);
       existing.setUpdatedAt(now);
       userPocketCastsMapper.updateById(existing);
     }
     log.info("[pocketcasts] connected account for userId={}", userId);
     return getStatus(userId);
+  }
+
+  protected void verifyToken(String token) {
+    try {
+      HttpRequest request = HttpRequest.newBuilder()
+          .uri(URI.create(API_BASE + "/user/stats/summary"))
+          .timeout(Duration.ofSeconds(20))
+          .header("Content-Type", "application/json")
+          .header("Authorization", "Bearer " + token)
+          .POST(HttpRequest.BodyPublishers.ofString("{}", StandardCharsets.UTF_8))
+          .build();
+      HttpResponse<String> response = buildHttpClient()
+          .send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+      if (response.statusCode() < 200 || response.statusCode() >= 300) {
+        throw new BusinessException(
+            "Pocket Casts token rejected (HTTP " + response.statusCode() + ")");
+      }
+    } catch (BusinessException e) {
+      throw e;
+    } catch (Exception e) {
+      throw new BusinessException("Pocket Casts token verification failed: " + e.getMessage());
+    }
+  }
+
+  private String extractEmailFromJwt(String token) {
+    try {
+      String[] parts = token.split("\\.");
+      if (parts.length < 2) {
+        return null;
+      }
+      byte[] decoded = java.util.Base64.getUrlDecoder().decode(parts[1]);
+      JsonNode payload = objectMapper.readTree(decoded);
+      String email = payload.path("email").asText(null);
+      return StringUtils.hasText(email) ? email : null;
+    } catch (Exception ignored) {
+      return null;
+    }
   }
 
   @Transactional

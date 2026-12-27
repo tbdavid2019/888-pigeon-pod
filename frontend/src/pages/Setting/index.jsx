@@ -1,5 +1,12 @@
 import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { API, showError, showSuccess, formatDateWithPattern } from '../../helpers/index.js';
+import {
+  API,
+  showError,
+  showSuccess,
+  formatDateWithPattern,
+  copyToClipboard,
+  removeTrailingSlash,
+} from '../../helpers/index.js';
 import { isWebAuthnSupported, registerPasskey } from '../../helpers/webauthn.js';
 import CookieConfigModal from '../../components/CookieConfigModal.jsx';
 import TagManagerModal from '../../components/TagManagerModal.jsx';
@@ -60,6 +67,9 @@ import {
   IconFingerprint,
   IconSparkles,
   IconTag,
+  IconCopy,
+  IconExternalLink,
+  IconRobot,
 } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { DATE_FORMAT_OPTIONS, DEFAULT_DATE_FORMAT } from '../../constants/dateFormats.js';
@@ -1044,7 +1054,7 @@ const UserSetting = () => {
   const openExportOpmlModal = async () => {
     openExportOpml();
     setExportFeedTypeFilter('all');
-    setExportOpmlIncludeApiKey(!Boolean(systemConfig.publicRssEnabled));
+    setExportOpmlIncludeApiKey(!systemConfig.publicRssEnabled);
     await loadExportFeedList();
   };
 
@@ -1938,6 +1948,122 @@ const UserSetting = () => {
                   <IconRefresh size={18} />
                 </ActionIcon>
               </Group>
+              <Divider hiddenFrom="sm" />
+
+              {(() => {
+                const agentBaseUrl = removeTrailingSlash(
+                  systemConfig?.baseUrl || window.location.origin,
+                );
+                const skillUrl = `${agentBaseUrl}/skill.md`;
+                const mcpUrl = `${agentBaseUrl}/mcp`;
+                const apiKeyOrPlaceholder = state.user?.apiKey || '<YOUR_API_KEY>';
+                const mcpConfigJson = JSON.stringify(
+                  {
+                    mcpServers: {
+                      pigeonpod: {
+                        type: 'http',
+                        url: mcpUrl,
+                        headers: {
+                          Authorization: `Bearer ${apiKeyOrPlaceholder}`,
+                        },
+                      },
+                    },
+                  },
+                  null,
+                  2,
+                );
+                const agentPrompt = `Please manage my PigeonPod podcast server at ${agentBaseUrl}.\nSKILL.md: ${skillUrl}\nMCP Endpoint: ${mcpUrl}\nAuth Header: Authorization: Bearer ${apiKeyOrPlaceholder}\n\nInspect SKILL.md or connect via MCP tools (pigeon_list_feeds, pigeon_add_feed, pigeon_update_feed_config, pigeon_set_feed_access_mode) to add or adjust subscriptions.`;
+
+                const copyWithNotice = (text, label) => {
+                  copyToClipboard(
+                    text,
+                    () => showSuccess(`${t('copied')}: ${label}`),
+                    () => showError(text),
+                  );
+                };
+
+                return (
+                  <Alert
+                    color="indigo"
+                    variant="light"
+                    icon={<IconRobot size={18} />}
+                    title={t('agent_integration_title', {
+                      defaultValue: 'AI Agent Integration (MCP / SKILL.md)',
+                    })}
+                  >
+                    <Stack gap="xs">
+                      <Text size="xs" c="dimmed">
+                        {t('agent_integration_desc', {
+                          defaultValue:
+                            'Give Muse, OpenClaw, or any MCP client your Base URL + API Key to list, add, and tune subscriptions automatically.',
+                        })}
+                      </Text>
+                      <Group gap="xs" wrap="wrap">
+                        <Button
+                          size="xs"
+                          variant="light"
+                          color="indigo"
+                          leftSection={<IconCopy size={13} />}
+                          onClick={() => copyWithNotice(mcpUrl, 'MCP URL')}
+                        >
+                          {t('copy_mcp_url', { defaultValue: 'Copy MCP URL' })}
+                        </Button>
+                        <Button
+                          size="xs"
+                          variant="light"
+                          color="blue"
+                          leftSection={<IconCopy size={13} />}
+                          onClick={() => copyWithNotice(skillUrl, 'SKILL.md URL')}
+                        >
+                          {t('copy_skill_url', { defaultValue: 'Copy SKILL.md URL' })}
+                        </Button>
+                        <Button
+                          size="xs"
+                          variant="filled"
+                          color="indigo"
+                          leftSection={<IconCopy size={13} />}
+                          onClick={() =>
+                            copyWithNotice(
+                              mcpConfigJson,
+                              t('copy_mcp_json', { defaultValue: 'MCP Config JSON' }),
+                            )
+                          }
+                        >
+                          {t('copy_mcp_json', { defaultValue: 'Copy MCP JSON' })}
+                        </Button>
+                        <Button
+                          size="xs"
+                          variant="outline"
+                          color="indigo"
+                          leftSection={<IconCopy size={13} />}
+                          onClick={() =>
+                            copyWithNotice(
+                              agentPrompt,
+                              t('copy_agent_prompt', { defaultValue: 'Muse / OpenClaw Prompt' }),
+                            )
+                          }
+                        >
+                          {t('copy_agent_prompt', {
+                            defaultValue: 'Copy Muse / OpenClaw Prompt',
+                          })}
+                        </Button>
+                        <Button
+                          size="xs"
+                          variant="subtle"
+                          color="gray"
+                          component="a"
+                          href="/skill.md"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          rightSection={<IconExternalLink size={13} />}
+                        >
+                          {t('view_skill_md', { defaultValue: 'View SKILL.md' })}
+                        </Button>
+                      </Group>
+                    </Stack>
+                  </Alert>
+                );
+              })()}
               <Divider hiddenFrom="sm" />
 
               <Group>

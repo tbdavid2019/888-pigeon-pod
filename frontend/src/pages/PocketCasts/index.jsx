@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActionIcon,
   Alert,
+  Anchor,
   Badge,
   Button,
   Card,
@@ -11,6 +12,7 @@ import {
   Image,
   Paper,
   PasswordInput,
+  SegmentedControl,
   SimpleGrid,
   Stack,
   Tabs,
@@ -24,6 +26,7 @@ import {
   IconExternalLink,
   IconFlame,
   IconHistory,
+  IconInfoCircle,
   IconLogout,
   IconPlayerPlay,
   IconPlaylistAdd,
@@ -49,8 +52,10 @@ const PocketCastsPage = () => {
   const { t } = useTranslation();
   const [status, setStatus] = useState({ connected: false, email: '' });
   const [loadingStatus, setLoadingStatus] = useState(true);
+  const [authMode, setAuthMode] = useState('password');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [webToken, setWebToken] = useState('');
   const [connecting, setConnecting] = useState(false);
 
   const [activeTab, setActiveTab] = useState('subscriptions');
@@ -183,6 +188,32 @@ const PocketCastsPage = () => {
 
   const handleConnect = async (e) => {
     e.preventDefault();
+    if (authMode === 'token') {
+      if (!webToken.trim()) {
+        showError('Web Player JWT token is required');
+        return;
+      }
+      setConnecting(true);
+      try {
+        const res = await API.post('/api/pocketcasts/connect-token', {
+          token: webToken.trim(),
+          email: email.trim() || undefined,
+        });
+        if (res.data?.code === 200) {
+          setStatus(res.data.data);
+          setWebToken('');
+          showSuccess('Connected to Pocket Casts via JWT token');
+        } else {
+          showError(res.data?.msg || 'Pocket Casts token connection failed');
+        }
+      } catch {
+        showError('Pocket Casts token connection failed');
+      } finally {
+        setConnecting(false);
+      }
+      return;
+    }
+
     if (!email.trim() || !password) {
       showError('Email and password are required');
       return;
@@ -254,7 +285,7 @@ const PocketCastsPage = () => {
   };
 
   const handleToggleStar = async (ep) => {
-    const nextStar = !Boolean(ep.starred);
+    const nextStar = !ep.starred;
     const res = await API.post('/api/pocketcasts/episode/update', {
       uuid: ep.uuid,
       podcast: ep.podcastUuid,
@@ -335,27 +366,85 @@ const PocketCastsPage = () => {
           </Text>
 
           {!loadingStatus && !status.connected ? (
-            <form onSubmit={handleConnect}>
-              <Group mt="md" align="flex-end">
-                <TextInput
-                  label="Pocket Casts Email"
-                  placeholder="you@example.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.currentTarget.value)}
-                  style={{ flex: 1 }}
-                />
-                <PasswordInput
-                  label="Password"
-                  placeholder="••••••••"
-                  value={password}
-                  onChange={(e) => setPassword(e.currentTarget.value)}
-                  style={{ flex: 1 }}
-                />
-                <Button type="submit" color="red" loading={connecting}>
-                  {t('connect', { defaultValue: 'Connect' })}
-                </Button>
-              </Group>
-            </form>
+            <Stack gap="sm" mt="md">
+              <SegmentedControl
+                value={authMode}
+                onChange={setAuthMode}
+                data={[
+                  {
+                    value: 'password',
+                    label: t('pocketcasts_auth_password', { defaultValue: 'Email + Password' }),
+                  },
+                  {
+                    value: 'token',
+                    label: t('pocketcasts_auth_token', { defaultValue: 'Web JWT Token (Google / Apple SSO)' }),
+                  },
+                ]}
+              />
+
+              <form onSubmit={handleConnect}>
+                {authMode === 'password' ? (
+                  <Group align="flex-end">
+                    <TextInput
+                      label="Pocket Casts Email"
+                      placeholder="you@gmail.com"
+                      value={email}
+                      onChange={(e) => setEmail(e.currentTarget.value)}
+                      style={{ flex: 1 }}
+                    />
+                    <PasswordInput
+                      label="Password"
+                      placeholder="••••••••"
+                      value={password}
+                      onChange={(e) => setPassword(e.currentTarget.value)}
+                      style={{ flex: 1 }}
+                    />
+                    <Button type="submit" color="red" loading={connecting}>
+                      {t('connect', { defaultValue: 'Connect' })}
+                    </Button>
+                  </Group>
+                ) : (
+                  <Group align="flex-end">
+                    <PasswordInput
+                      label={t('pocketcasts_jwt_label', { defaultValue: 'Web Player Bearer JWT Token' })}
+                      placeholder="eyJ..."
+                      value={webToken}
+                      onChange={(e) => setWebToken(e.currentTarget.value)}
+                      style={{ flex: 2 }}
+                    />
+                    <TextInput
+                      label={t('pocketcasts_optional_email', { defaultValue: 'Email (Optional)' })}
+                      placeholder="you@gmail.com"
+                      value={email}
+                      onChange={(e) => setEmail(e.currentTarget.value)}
+                      style={{ flex: 1 }}
+                    />
+                    <Button type="submit" color="red" loading={connecting}>
+                      {t('connect', { defaultValue: 'Connect' })}
+                    </Button>
+                  </Group>
+                )}
+              </form>
+
+              <Alert color="blue" variant="light" icon={<IconInfoCircle size={16} />}>
+                <Text size="xs">
+                  {t('pocketcasts_sso_hint_prefix', {
+                    defaultValue: 'Using Google / Apple SSO without a password? Either set a password (keeps Google SSO intact) at ',
+                  })}
+                  <Anchor
+                    href="https://pocketcasts.com/user/forgotten_password"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    size="xs"
+                  >
+                    pocketcasts.com/user/forgotten_password
+                  </Anchor>
+                  {t('pocketcasts_sso_hint_suffix', {
+                    defaultValue: ', or switch to "Web JWT Token" above and paste the Authorization Bearer token from play.pocketcasts.com DevTools.',
+                  })}
+                </Text>
+              </Alert>
+            </Stack>
           ) : null}
         </Paper>
 

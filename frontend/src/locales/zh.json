@@ -729,5 +729,18 @@
   "taxonomy_applied_success": "封闭标签词库已更新",
   "save_and_open_global_tags": "保存并全局建议标签库",
   "save_and_full_scan_btn": "保存并立即全扫所有源",
-  "ai_full_scan_started_msg": "已启动后台 AI 扫描，共 {{total}} 个订阅源"
+  "ai_full_scan_started_msg": "已启动后台 AI 扫描，共 {{total}} 个订阅源",
+  "agent_integration_title": "AI Agent 接入（MCP / SKILL.md）",
+  "agent_integration_desc": "将实例 URL 与 API Key 提供给 Muse、OpenClaw 或其他 MCP 客户端，即可自动订阅、调参与管理 RSS 策略。",
+  "copy_mcp_url": "复制 MCP URL",
+  "copy_skill_url": "复制 SKILL.md URL",
+  "copy_mcp_json": "复制 MCP JSON 配置",
+  "copy_agent_prompt": "复制 Muse / OpenClaw 提示词",
+  "view_skill_md": "查看 SKILL.md",
+  "pocketcasts_auth_password": "邮箱 + 密码",
+  "pocketcasts_auth_token": "Web JWT Token（Google / Apple SSO 适用）",
+  "pocketcasts_jwt_label": "Web Player Bearer JWT Token",
+  "pocketcasts_optional_email": "邮箱（可选）",
+  "pocketcasts_sso_hint_prefix": "使用 Google / Apple SSO 登录且没有独立密码？可前往 ",
+  "pocketcasts_sso_hint_suffix": " 使用同邮箱设置密码（不影响 Google 登录），或切换到上方「Web JWT Token」粘贴 play.pocketcasts.com 开发者工具中的 Bearer Token。"
 }

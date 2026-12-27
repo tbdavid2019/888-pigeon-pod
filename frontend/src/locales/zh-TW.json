@@ -729,5 +729,18 @@
   "taxonomy_applied_success": "已更新封閉標籤詞庫",
   "save_and_open_global_tags": "儲存並進行全局詞庫建議",
   "save_and_full_scan_btn": "儲存並立即全掃全部訂閱",
-  "ai_full_scan_started_msg": "已啟動背景 AI 全掃，共 {{total}} 個訂閱源"
+  "ai_full_scan_started_msg": "已啟動背景 AI 全掃，共 {{total}} 個訂閱源",
+  "agent_integration_title": "AI Agent 接入（MCP / SKILL.md）",
+  "agent_integration_desc": "提供實例網址與 API Key 給 Muse、OpenClaw 或其他 MCP 用戶端，即可自動新增頻道、調整參數與管理 RSS 存取。",
+  "copy_mcp_url": "複製 MCP 網址",
+  "copy_skill_url": "複製 SKILL.md 網址",
+  "copy_mcp_json": "複製 MCP JSON 設定",
+  "copy_agent_prompt": "複製 Muse / OpenClaw 提示詞",
+  "view_skill_md": "檢視 SKILL.md",
+  "pocketcasts_auth_password": "Email ＋ 密碼",
+  "pocketcasts_auth_token": "Web JWT Token（Google / Apple SSO 適用）",
+  "pocketcasts_jwt_label": "Web Player Bearer JWT Token",
+  "pocketcasts_optional_email": "Email（選填）",
+  "pocketcasts_sso_hint_prefix": "使用 Google / Apple SSO 登入且尚未設定密碼？請至 ",
+  "pocketcasts_sso_hint_suffix": " 使用同一個 Gmail 設定密碼（不影響原本 Google 登入），或切換上方「Web JWT Token」貼上 play.pocketcasts.com 開發者工具中的 Bearer Token。"
 }

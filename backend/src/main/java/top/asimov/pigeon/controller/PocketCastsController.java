@@ -36,6 +36,14 @@ public class PocketCastsController {
     return SaResult.data(pocketCastsService.connect(StpUtil.getLoginIdAsString(), email, password));
   }
 
+  @PostMapping("/connect-token")
+  public SaResult connectToken(@RequestBody Map<String, String> payload) {
+    String token = payload != null ? payload.get("token") : null;
+    String email = payload != null ? payload.get("email") : null;
+    return SaResult.data(pocketCastsService.connectWithToken(
+        StpUtil.getLoginIdAsString(), token, email));
+  }
+
   @PostMapping("/disconnect")
   public SaResult disconnect() {
     pocketCastsService.disconnect(StpUtil.getLoginIdAsString());

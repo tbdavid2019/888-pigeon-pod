@@ -259,6 +259,59 @@ public class FeedService {
     };
   }
 
+  /**
+   * Partial config update for agents/REST PATCH: merges only provided keys onto the existing
+   * feed or unified configuration without resetting omitted fields.
+   */
+  public Map<String, Object> patchConfig(String typeRaw, String id, Map<String, Object> payload) {
+    Map<String, Object> safePayload = payload == null ? Map.of() : payload;
+    if ("unified".equalsIgnoreCase(typeRaw) || "all".equalsIgnoreCase(id)) {
+      SystemConfig current = systemConfigService.getCurrentConfig();
+      String customTitle = safePayload.containsKey("customTitle")
+          ? asText(safePayload.get("customTitle"))
+          : (current != null ? current.getUnifiedFeedCustomTitle() : null);
+      String language = safePayload.containsKey("language")
+          ? asText(safePayload.get("language"))
+          : (current != null ? current.getUnifiedFeedLanguage() : null);
+      systemConfigService.updateUnifiedFeedAppearance(customTitle, language);
+      if (safePayload.get("accessMode") instanceof String modeStr) {
+        updateUnifiedAccessMode(modeStr);
+      } else if (safePayload.get("publicLinkEnabled") instanceof Boolean enabled) {
+        updateUnifiedPublicLink(enabled);
+      }
+      return unifiedDetail();
+    }
+
+    FeedType type = resolveType(typeRaw);
+    Feed existing = detail(type, id);
+    @SuppressWarnings("unchecked")
+    Map<String, Object> merged = objectMapper.convertValue(existing, Map.class);
+    safePayload.forEach((key, value) -> {
+      if (!"id".equals(key) && !"type".equals(key) && !"customCoverExt".equals(key)
+          && !"tags".equals(key)) {
+        merged.put(key, value);
+      }
+    });
+    if (safePayload.containsKey("accessMode") && safePayload.get("accessMode") instanceof String modeStr) {
+      top.asimov.pigeon.model.enums.RssAccessMode mode =
+          top.asimov.pigeon.model.enums.RssAccessMode.resolve(modeStr, null);
+      merged.put("accessMode", mode.name());
+      merged.put("publicLinkEnabled", mode == top.asimov.pigeon.model.enums.RssAccessMode.PUBLIC);
+    } else if (safePayload.containsKey("publicLinkEnabled")
+        && safePayload.get("publicLinkEnabled") instanceof Boolean enabled) {
+      top.asimov.pigeon.model.enums.RssAccessMode mode = enabled
+          ? top.asimov.pigeon.model.enums.RssAccessMode.PUBLIC
+          : top.asimov.pigeon.model.enums.RssAccessMode.INHERIT;
+      merged.put("accessMode", mode.name());
+      merged.put("publicLinkEnabled", enabled);
+    }
+    updateConfig(type, id, merged);
+    Feed updated = detail(type, id);
+    @SuppressWarnings("unchecked")
+    Map<String, Object> result = objectMapper.convertValue(updated, Map.class);
+    return result;
+  }
+
   public void updateCustomCover(FeedType type, String id, MultipartFile file) throws IOException {
     Feed feed = detail(type, id);
     if (feed == null) {

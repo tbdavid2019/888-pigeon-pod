@@ -731,5 +731,18 @@
   "taxonomy_applied_success": "Closed tag taxonomy updated",
   "save_and_open_global_tags": "Save & Suggest Global Tags",
   "save_and_full_scan_btn": "Save & Full Scan All",
-  "ai_full_scan_started_msg": "AI scan started for {{total}} feeds"
+  "ai_full_scan_started_msg": "AI scan started for {{total}} feeds",
+  "agent_integration_title": "AI Agent Integration (MCP / SKILL.md)",
+  "agent_integration_desc": "Give Muse, OpenClaw, or any MCP client your Base URL + API Key to list, add, and tune subscriptions automatically.",
+  "copy_mcp_url": "Copy MCP URL",
+  "copy_skill_url": "Copy SKILL.md URL",
+  "copy_mcp_json": "Copy MCP JSON",
+  "copy_agent_prompt": "Copy Muse / OpenClaw Prompt",
+  "view_skill_md": "View SKILL.md",
+  "pocketcasts_auth_password": "Email + Password",
+  "pocketcasts_auth_token": "Web JWT Token (Google / Apple SSO)",
+  "pocketcasts_jwt_label": "Web Player Bearer JWT Token",
+  "pocketcasts_optional_email": "Email (Optional)",
+  "pocketcasts_sso_hint_prefix": "Using Google / Apple SSO without a password? Either set a password (keeps Google SSO intact) at ",
+  "pocketcasts_sso_hint_suffix": ", or switch to \"Web JWT Token\" above and paste the Authorization Bearer token from play.pocketcasts.com DevTools."
 }

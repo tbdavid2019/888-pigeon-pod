@@ -17,7 +17,8 @@
 > - **Pocket Casts 整合（實驗性）**：參考 [madisonrickert/pocketcasts-api](https://github.com/madisonrickert/pocketcasts-api) 實作，支援連線帳號查看訂閱／收聽統計／單集進度、加星與標記已播、搜尋探索，以及一鍵跳轉 Pocket Casts 訂閱 PigeonPod 頻道。
 > - **列表參數檢視與自訂整合源（`v1.33.0`）**：支援卡片／列表參數雙檢視切換，可建立自動規則、手動或混合模式自訂整合源（`/api/rss/bundle/*.xml`），並可針對每個源獨立設定是否需要 API Key。
 > - **播客播放器全面升級（`v1.34.0`）**：參考 `podcast.david888.com` 重新設計底部毛玻璃播放器，提供 `0.5×–2.5×` 倍數調整、可調秒數快轉／倒轉、斷點續播與時間戳記分享（`?t=`）。
-> - **LLM 封閉詞庫標籤與摘要輔助（`v1.35.0`）**：支援自訂 OpenAI 相容供應商（內建 `https://llm.glsoft.ai/v1` `group/lite` 快速帶入）、預定義封閉標籤庫避免變成隨意字詞截取器、整合源依標籤自動納入與頻道／單集 AI 摘要。
+> - **LLM 封閉詞庫標籤、全局建議與摘要輔助（`v1.35.0`–`v1.36.0`）**：支援自訂 OpenAI 相容供應商（內建 `https://llm.glsoft.ai/v1` `group/lite` 快速帶入）、AI 全局檢視全部訂閱並建議均衡詞庫、背景非同步全掃進度條、整合源依標籤自動納入與頻道／單集 AI 摘要。
+> - **AI Agent 原生接入：MCP Server 與 `SKILL.md`（`v1.37.0`）**：內建 Streamable HTTP MCP 端點（`/mcp`，提供 14 個工具）與動態 `/skill.md`、`/llms.txt` 說明檔，全 REST API 支援 `Authorization: Bearer <API_KEY>` / `X-API-Key` 認證與部分欄位 `PATCH`，搭配 Pocket Casts Google／Apple SSO Web JWT Token 連線支援，讓 Muse、OpenClaw 等 Agent 只要拿到網址＋API Key 即可自動新增與調整訂閱。
 >
 > 完整版本歷程與日期請參閱 [CHANGELOG.md](CHANGELOG.md) 與 [`dev-docs/release-notes/`](dev-docs/release-notes/)。
 

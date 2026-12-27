@@ -121,8 +121,18 @@ public abstract class AbstractFeedService<F extends Feed> {
     existingFeed.setVideoQuality(configuration.getVideoQuality());
     existingFeed.setVideoEncoding(configuration.getVideoEncoding());
     existingFeed.setAutoDownloadEnabled(configuration.getAutoDownloadEnabled());
-    if (configuration.getPublicLinkEnabled() != null) {
+    if (StringUtils.hasText(configuration.getAccessMode())) {
+      top.asimov.pigeon.model.enums.RssAccessMode resolvedMode =
+          top.asimov.pigeon.model.enums.RssAccessMode.resolve(
+              configuration.getAccessMode(), configuration.getPublicLinkEnabled());
+      existingFeed.setAccessMode(resolvedMode.name());
+      existingFeed.setPublicLinkEnabled(
+          resolvedMode == top.asimov.pigeon.model.enums.RssAccessMode.PUBLIC);
+    } else if (configuration.getPublicLinkEnabled() != null) {
       existingFeed.setPublicLinkEnabled(configuration.getPublicLinkEnabled());
+      existingFeed.setAccessMode(Boolean.TRUE.equals(configuration.getPublicLinkEnabled())
+          ? top.asimov.pigeon.model.enums.RssAccessMode.PUBLIC.name()
+          : top.asimov.pigeon.model.enums.RssAccessMode.INHERIT.name());
     }
     existingFeed.setSubtitleFormat(configuration.getSubtitleFormat());
     existingFeed.setSubtitleLanguages(configuration.getSubtitleLanguages());
