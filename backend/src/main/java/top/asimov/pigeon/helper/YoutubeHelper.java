@@ -5,16 +5,16 @@ import com.google.api.services.youtube.model.Channel;
 import com.google.api.services.youtube.model.ChannelListResponse;
 import com.google.api.services.youtube.model.Playlist;
 import com.google.api.services.youtube.model.PlaylistListResponse;
-import com.google.api.services.youtube.model.SearchListResponse;
-import com.google.api.services.youtube.model.SearchResult;
 import java.io.IOException;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.function.Consumer;
 import lombok.extern.slf4j.Slf4j;
 import top.asimov.pigeon.config.ProxyExecutionScope;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.stereotype.Component;
-import org.springframework.util.CollectionUtils;
 import org.springframework.util.ObjectUtils;
 import org.springframework.util.StringUtils;
 import top.asimov.pigeon.config.YoutubeApiKeyHolder;
@@ -52,11 +52,16 @@ public class YoutubeHelper {
     if (channelId != null) {
       // 直接使用频道 ID 获取信息
       return fetchYoutubeChannelByYoutubeChannelId(channelId);
-    } else {
-      // 使用传统的 handle 搜索方式
-      String resolvedChannelId = fetchYoutubeChannelIdByUrl(input);
-      return fetchYoutubeChannelByYoutubeChannelId(resolvedChannelId);
     }
+
+    // 使用 YouTube Data API forHandle 精确查询，避免 search.list 关键字匹配到无关频道
+    String handle = getHandleFromUrl(input);
+    if (handle != null) {
+      return fetchYoutubeChannelByHandle(handle);
+    }
+
+    throw new BusinessException(
+        messageSource.getMessage("youtube.invalid.url", null, LocaleContextHolder.getLocale()));
   }
 
   /**
@@ -123,11 +128,26 @@ public class YoutubeHelper {
       return null;
     }
     int atIndex = channelUrl.lastIndexOf('@');
-    int slashIndex = channelUrl.indexOf('/', atIndex);
-    if (slashIndex > 0) {
-      return channelUrl.substring(atIndex + 1, slashIndex);
+    String candidate = channelUrl.substring(atIndex + 1);
+    int endIndex = candidate.length();
+    for (char delimiter : new char[]{'/', '?', '#'}) {
+      int idx = candidate.indexOf(delimiter);
+      if (idx >= 0 && idx < endIndex) {
+        endIndex = idx;
+      }
     }
-    return channelUrl.substring(atIndex + 1);
+    candidate = candidate.substring(0, endIndex).trim();
+    if (!StringUtils.hasText(candidate)) {
+      return null;
+    }
+    if (candidate.indexOf('%') >= 0) {
+      try {
+        candidate = URLDecoder.decode(candidate.replace("+", "%2B"), StandardCharsets.UTF_8).trim();
+      } catch (IllegalArgumentException ignored) {
+        // 保留原始 handle，避免畸形百分号编码阻断请求
+      }
+    }
+    return StringUtils.hasText(candidate) ? candidate : null;
   }
 
   /**
@@ -265,6 +285,21 @@ public class YoutubeHelper {
    * @return 频道信息
    */
   private Channel fetchYoutubeChannelByYoutubeChannelId(String channelId) {
+    return fetchYoutubeChannelByRequest(
+        "channelId=" + channelId,
+        channelRequest -> channelRequest.setId(channelId));
+  }
+
+  private Channel fetchYoutubeChannelByHandle(String handle) {
+    String normalizedHandle = handle.startsWith("@") ? handle : "@" + handle;
+    return fetchYoutubeChannelByRequest(
+        "forHandle=" + normalizedHandle,
+        channelRequest -> channelRequest.set("forHandle", normalizedHandle));
+  }
+
+  private Channel fetchYoutubeChannelByRequest(
+      String filterDescription,
+      Consumer<YouTube.Channels.List> requestConfigurator) {
     try {
       return proxyExecutionScope.callWithCurrentProxy(() -> {
         String youtubeApiKey = YoutubeApiKeyHolder.requireYoutubeApiKey(messageSource);
@@ -272,11 +307,11 @@ public class YoutubeHelper {
         YouTube youtubeService = youtubeServiceFactory.createCurrentClient();
         YouTube.Channels.List channelRequest = youtubeService.channels()
             .list("snippet,statistics,brandingSettings");
-        channelRequest.setId(channelId);
+        requestConfigurator.accept(channelRequest);
         channelRequest.setKey(youtubeApiKey);
 
-        log.info("[youtube-api] channels.list requested: part=snippet,statistics,brandingSettings channelId={}",
-            channelId);
+        log.info("[youtube-api] channels.list requested: part=snippet,statistics,brandingSettings {}",
+            filterDescription);
         ChannelListResponse response = youtubeApiExecutor.execute(
             YoutubeApiMethod.CHANNELS_LIST,
             channelRequest::execute);
@@ -338,52 +373,6 @@ public class YoutubeHelper {
     } catch (Exception e) {
       throw new BusinessException(
           messageSource.getMessage("youtube.fetch.playlist.failed", new Object[]{e.getMessage()},
-              LocaleContextHolder.getLocale()));
-    }
-  }
-
-  /**
-   * 使用频道 URL 或 handle 搜索并获取频道 ID
-   *
-   * @param channelUrl 频道 URL 或 handle
-   * @return 频道 ID
-   */
-  private String fetchYoutubeChannelIdByUrl(String channelUrl) {
-    try {
-      return proxyExecutionScope.callWithCurrentProxy(() -> {
-        String youtubeApiKey = YoutubeApiKeyHolder.requireYoutubeApiKey(messageSource);
-
-        String handle = getHandleFromUrl(channelUrl);
-        if (handle == null) {
-          throw new BusinessException(
-              messageSource.getMessage("youtube.invalid.url", null, LocaleContextHolder.getLocale()));
-        }
-
-        YouTube youtubeService = youtubeServiceFactory.createCurrentClient();
-        YouTube.Search.List searchListRequest = youtubeService.search()
-            .list("snippet")
-            .setQ(handle)
-            .setType("channel")
-            .setMaxResults(1L);
-
-        searchListRequest.setKey(youtubeApiKey);
-        log.info("[youtube-api] search.list requested: part=snippet query={} type=channel", handle);
-        SearchListResponse response = youtubeApiExecutor.execute(
-            YoutubeApiMethod.SEARCH_LIST,
-            searchListRequest::execute);
-        List<SearchResult> searchResults = response.getItems();
-
-        if (!CollectionUtils.isEmpty(searchResults)) {
-          return searchResults.get(0).getSnippet().getChannelId();
-        }
-        throw new BusinessException(messageSource.getMessage("youtube.channel.not.found", null,
-            LocaleContextHolder.getLocale()));
-      });
-    } catch (BusinessException e) {
-      throw e;
-    } catch (Exception e) {
-      throw new BusinessException(
-          messageSource.getMessage("youtube.fetch.channel.failed", new Object[]{e.getMessage()},
               LocaleContextHolder.getLocale()));
     }
   }
