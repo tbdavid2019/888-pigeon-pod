@@ -245,20 +245,24 @@ const LoginForm = () => {
             >
               {t('login')}
             </Button>
-            {isWebAuthnSupported() ? (
-              <>
-                <Divider label={t('or', { defaultValue: 'OR' })} labelPosition="center" />
-                <Button
-                  type="button"
-                  variant="default"
-                  loading={passkeyLoading}
-                  onClick={loginWithPasskey}
-                >
-                  {passkeyAvailable
-                    ? t('login_with_passkey', { defaultValue: 'Sign in with Passkey' })
-                    : t('login_with_passkey_setup', { defaultValue: 'Sign in with Passkey (if registered)' })}
-                </Button>
-              </>
+            <Divider label={t('or', { defaultValue: 'OR' })} labelPosition="center" />
+            <Button
+              type="button"
+              variant="default"
+              loading={passkeyLoading}
+              disabled={!isWebAuthnSupported()}
+              onClick={loginWithPasskey}
+            >
+              {passkeyAvailable
+                ? t('login_with_passkey', { defaultValue: 'Sign in with Passkey' })
+                : t('login_with_passkey_setup', { defaultValue: 'Sign in with Passkey' })}
+            </Button>
+            {!isWebAuthnSupported() ? (
+              <div style={{ fontSize: '12px', color: 'var(--mantine-color-dimmed)', textAlign: 'center' }}>
+                {t('login_with_passkey_https_hint', {
+                  defaultValue: 'Passkey requires HTTPS (e.g. https://ipod.david888.com) or localhost.',
+                })}
+              </div>
             ) : null}
           </Stack>
         </form>

@@ -380,7 +380,7 @@ const PocketCastsPage = () => {
 
           <Tabs.Panel value="subscriptions" pt="md">
             {!status.connected ? (
-              <Alert color="gray">Connect your Pocket Casts account above to view subscriptions.</Alert>
+              <Alert color="gray">{t('pocketcasts_connect_hint_subs', { defaultValue: 'Connect your Pocket Casts account above to view subscriptions.' })}</Alert>
             ) : (
               <Stack>
                 <Group justify="space-between">
@@ -438,7 +438,7 @@ const PocketCastsPage = () => {
 
           <Tabs.Panel value="episodes" pt="md">
             {!status.connected ? (
-              <Alert color="gray">Connect your Pocket Casts account above to view episodes.</Alert>
+              <Alert color="gray">{t('pocketcasts_connect_hint_eps', { defaultValue: 'Connect your Pocket Casts account above to view episodes.' })}</Alert>
             ) : (
               <Stack>
                 <Group justify="space-between">
@@ -520,7 +520,7 @@ const PocketCastsPage = () => {
               {status.connected ? (
                 <Group>
                   <TextInput
-                    placeholder="Search Pocket Casts directory..."
+                    placeholder={t('pocketcasts_search_placeholder', { defaultValue: 'Search Pocket Casts directory...' })}
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.currentTarget.value)}
                     onKeyDown={(e) => {
@@ -529,7 +529,7 @@ const PocketCastsPage = () => {
                     style={{ flex: 1 }}
                   />
                   <Button leftSection={<IconSearch size={14} />} onClick={handleSearch} loading={loadingData}>
-                    Search
+                    {t('search', { defaultValue: 'Search' })}
                   </Button>
                 </Group>
               ) : null}
@@ -601,7 +601,7 @@ const PocketCastsPage = () => {
 
           <Tabs.Panel value="stats" pt="md">
             {!status.connected ? (
-              <Alert color="gray">Connect your Pocket Casts account above to view listening stats.</Alert>
+              <Alert color="gray">{t('pocketcasts_connect_hint_stats', { defaultValue: 'Connect your Pocket Casts account above to view listening stats.' })}</Alert>
             ) : stats ? (
               <SimpleGrid cols={{ base: 1, sm: 2, md: 4 }} spacing="md">
                 <Card withBorder>

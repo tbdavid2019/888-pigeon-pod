@@ -1835,19 +1835,27 @@ const UserSetting = () => {
               </Group>
               <Divider hiddenFrom="sm" />
 
-              <Group>
+              <Group wrap="wrap">
                 <Text c="dimmed">{t('passkeys_label', { defaultValue: 'Passkeys' })}:</Text>
+                <Badge color={passkeys.length > 0 ? 'green' : 'blue'} variant="light">
+                  {passkeys.length}
+                </Badge>
                 <Button
                   size="xs"
-                  variant="default"
+                  variant="light"
                   leftSection={<IconFingerprint size={14} />}
                   onClick={() => {
                     fetchPasskeys().then();
                     openPasskeyModal();
                   }}
                 >
-                  {t('manage_passkeys', { defaultValue: 'Manage Passkeys' })} ({passkeys.length})
+                  {t('manage_passkeys', { defaultValue: 'Manage Passkeys' })}
                 </Button>
+                <Text size="xs" c="dimmed">
+                  {t('passkey_quick_hint', {
+                    defaultValue: 'Register Touch ID / Face ID / hardware keys for passwordless login.',
+                  })}
+                </Text>
               </Group>
               <Divider hiddenFrom="sm" />
               {isAdmin && (

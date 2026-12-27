@@ -18,7 +18,7 @@
 
 <div align="center">
 
-[English](README.md) | [Español](README-ES.md) | [Português](README-PT.md) | [日本語](README-JA.md) | [Deutsch](README-DE.md) | [Français](README-FR.md) | [한국어](README-KO.md)
+[English](README.md) | [繁體中文](README-ZH-TW.md) | [Español](README-ES.md) | [Português](README-PT.md) | [日本語](README-JA.md) | [Deutsch](README-DE.md) | [Français](README-FR.md) | [한국어](README-KO.md)
 </div>
 
 > [!NOTE]
@@ -69,7 +69,7 @@ PigeonPod 是一个面向技术用户的自托管项目，可以把 YouTube 频�
 ```yml
 services:
   pigeon-pod:
-    image: 'ghcr.io/aizhimou/pigeon-pod:latest'
+    image: 'ghcr.io/tbdavid2019/pigeon-pod:latest'
     restart: unless-stopped
     container_name: pigeon-pod
     ports:
@@ -129,8 +129,8 @@ http://localhost:8834
 
 - [英文主 README](README.md)
 - [GitHub Wiki](https://github.com/aizhimou/PigeonPod/wiki)
-- [Releases](https://github.com/aizhimou/PigeonPod/releases)
-- [Issues](https://github.com/aizhimou/PigeonPod/issues)
+- [Releases](https://github.com/tbdavid2019/pigeon-pod/releases)
+- [Issues](https://github.com/tbdavid2019/pigeon-pod/issues)
 
 ## 补充说明
 

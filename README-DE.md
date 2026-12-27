@@ -1,9 +1,6 @@
 <div align="center">
   <img src=".github/docs-assets/logo-with-brand.png" alt="pigeonpod" width="260" />
   <h2>Höre YouTube und Bilibili. Überall.</h2>
-  <h3>Self-Hosting zu aufwendig? Probier unser
-    <a target="_blank" href="https://pigeonpod.cloud/?utm_source=github&utm_medium=repo&utm_campaign=readme&utm_content=cta">PigeonPod Cloud</a>
-  </h3>
 </div>
 
 <div align="center">
@@ -59,7 +56,7 @@ Empfohlen wird die Bereitstellung mit Docker Compose:
 ```yml
 services:
   pigeon-pod:
-    image: 'ghcr.io/aizhimou/pigeon-pod:latest'
+    image: 'ghcr.io/tbdavid2019/pigeon-pod:latest'
     restart: unless-stopped
     container_name: pigeon-pod
     ports:
@@ -119,8 +116,8 @@ Die offizielle Nutzerdokumentation liegt im englischen GitHub Wiki:
 
 - [Englisches Haupt-README](README.md)
 - [GitHub Wiki](https://github.com/aizhimou/PigeonPod/wiki)
-- [Releases](https://github.com/aizhimou/PigeonPod/releases)
-- [Issues](https://github.com/aizhimou/PigeonPod/issues)
+- [Releases](https://github.com/tbdavid2019/pigeon-pod/releases)
+- [Issues](https://github.com/tbdavid2019/pigeon-pod/issues)
 
 ## Hinweise
 

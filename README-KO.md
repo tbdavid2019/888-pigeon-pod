@@ -1,9 +1,6 @@
 <div align="center">
   <img src=".github/docs-assets/logo-with-brand.png" alt="pigeonpod" width="260" />
   <h2>YouTube와 Bilibili를 어디서나 들으세요.</h2>
-  <h3>셀프 호스팅이 번거롭다면? 바로 써볼 수 있는
-    <a target="_blank" href="https://pigeonpod.cloud/?utm_source=github&utm_medium=repo&utm_campaign=readme&utm_content=cta">PigeonPod Cloud</a>
-  </h3>
 </div>
 
 <div align="center">
@@ -59,7 +56,7 @@ PigeonPod는 기술 사용자용 셀프 호스팅 프로젝트로, YouTube 채�
 ```yml
 services:
   pigeon-pod:
-    image: 'ghcr.io/aizhimou/pigeon-pod:latest'
+    image: 'ghcr.io/tbdavid2019/pigeon-pod:latest'
     restart: unless-stopped
     container_name: pigeon-pod
     ports:
@@ -119,8 +116,8 @@ http://localhost:8834
 
 - [영문 메인 README](README.md)
 - [GitHub Wiki](https://github.com/aizhimou/PigeonPod/wiki)
-- [Releases](https://github.com/aizhimou/PigeonPod/releases)
-- [Issues](https://github.com/aizhimou/PigeonPod/issues)
+- [Releases](https://github.com/tbdavid2019/pigeon-pod/releases)
+- [Issues](https://github.com/tbdavid2019/pigeon-pod/issues)
 
 ## 참고
 

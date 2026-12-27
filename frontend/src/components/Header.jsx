@@ -69,6 +69,9 @@ function Header() {
               <Menu.Item onClick={() => changeLanguageWithStorage('en')}>
                 {t('header_lang_en')}
               </Menu.Item>
+              <Menu.Item onClick={() => changeLanguageWithStorage('zh-TW')}>
+                {t('header_lang_zh_tw', { defaultValue: '繁體中文' })}
+              </Menu.Item>
               <Menu.Item onClick={() => changeLanguageWithStorage('zh')}>
                 {t('header_lang_zh')}
               </Menu.Item>
