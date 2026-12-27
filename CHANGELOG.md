@@ -2,6 +2,17 @@
 
 All notable changes to this standalone fork of PigeonPod will be documented in this file.
 
+## [1.34.0] - 2026-12-27
+
+### Added & Improved
+- **Redesigned Podcast Player Bar (`GlobalPlayer`, `PlayerContext`, `Layout`)**:
+  - Replaced the single-line Plyr bar with a frosted-glass bottom player bar modeled after `podcast.david888.com`, featuring a full-width scrubbing progress bar and click-to-toggle elapsed / remaining / total duration display.
+  - Added prominent **Rewind / Play-Pause / Forward** transport controls with configurable skip steps (`5s`, `10s`, `15s`, `30s`) across both the audio bar and video modal.
+  - Added a **Playback Speed Popover (`0.5×–2.5×`)** featuring one-click Listening Practice presets (`0.5×`, `0.75×`, `0.9×`), Standard & Fast presets (`1×`, `1.25×`, `1.5×`, `2×`), and a fine-tuning speed slider (`0.05×` step), persisted in `localStorage`.
+  - Added volume control popover, **Share This Moment** (`/share/episode/{id}?t={sec}`), per-episode resume progress persistence in `localStorage`, keyboard shortcuts (`Space` / `ArrowLeft` / `ArrowRight`), and browser `MediaSession` metadata & lockscreen seek handlers.
+- **Public Share Player Enhancements (`ShareEpisode`)**:
+  - Added support for `?t=<seconds>` deep-link timestamps and an inline playback speed cycler (`0.75×–2×`).
+
 ## [1.33.0] - 2026-12-27
 
 ### Added & Improved

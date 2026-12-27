@@ -4,6 +4,7 @@ import {
   ActionIcon,
   Anchor,
   Box,
+  Button,
   Center,
   Container,
   Group,
@@ -22,7 +23,7 @@ import {
 } from '@tabler/icons-react';
 import { useColorScheme } from '@mantine/hooks';
 import { marked } from 'marked';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { API, formatISODuration } from '../../helpers/index.js';
 
@@ -178,6 +179,8 @@ function AudioControls({
   durationSeconds,
   episode,
   isPlaying,
+  playbackRate,
+  onCyclePlaybackRate,
   onJump,
   onSeek,
   onTogglePlayback,
@@ -302,6 +305,22 @@ function AudioControls({
               >
                 <IconRewindForward15 size={actionIconGlyphSize} stroke={1.8} />
               </ActionIcon>
+
+              <Button
+                size="compact-xs"
+                radius="xl"
+                variant="subtle"
+                color="gray"
+                onClick={onCyclePlaybackRate}
+                style={{
+                  color: '#ffffff',
+                  backgroundColor: 'rgba(255,255,255,0.16)',
+                  fontVariantNumeric: 'tabular-nums',
+                  fontWeight: 700,
+                }}
+              >
+                {playbackRate}×
+              </Button>
             </Group>
           </Stack>
         </Box>
@@ -310,18 +329,23 @@ function AudioControls({
   );
 }
 
+const SHARE_SPEED_OPTIONS = [0.75, 1, 1.25, 1.5, 2];
+
 function ShareEpisode() {
   const { episodeId } = useParams();
+  const [searchParams] = useSearchParams();
   const { t, i18n } = useTranslation();
   const colorScheme = useColorScheme();
   const palette = createPalette(colorScheme === 'dark');
   const audioRef = useRef(null);
+  const appliedStartTimeRef = useRef(false);
   const [episode, setEpisode] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isUnavailable, setIsUnavailable] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [durationSeconds, setDurationSeconds] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [playbackRate, setPlaybackRate] = useState(1);
 
   useEffect(() => {
     let isMounted = true;
@@ -398,10 +422,19 @@ function ShareEpisode() {
   }, [episode?.title]);
 
   useEffect(() => {
+    appliedStartTimeRef.current = false;
     setCurrentTime(0);
     setDurationSeconds(0);
     setIsPlaying(false);
   }, [episode?.mediaUrlResolved]);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (audio) {
+      audio.playbackRate = playbackRate;
+      audio.defaultPlaybackRate = playbackRate;
+    }
+  }, [playbackRate]);
 
   useEffect(() => {
     if (!episode || episode.mediaType?.startsWith('video')) {
@@ -416,6 +449,14 @@ function ShareEpisode() {
     function syncDuration() {
       if (Number.isFinite(audio.duration) && audio.duration > 0) {
         setDurationSeconds(audio.duration);
+        if (!appliedStartTimeRef.current) {
+          const initialSeconds = Number(searchParams.get('t'));
+          if (Number.isFinite(initialSeconds) && initialSeconds > 0 && initialSeconds < audio.duration) {
+            audio.currentTime = initialSeconds;
+            setCurrentTime(initialSeconds);
+          }
+          appliedStartTimeRef.current = true;
+        }
       }
     }
 
@@ -550,6 +591,12 @@ function ShareEpisode() {
     setCurrentTime(nextTime);
   }
 
+  function handleCyclePlaybackRate() {
+    const currentIndex = SHARE_SPEED_OPTIONS.indexOf(playbackRate);
+    const nextRate = SHARE_SPEED_OPTIONS[(currentIndex + 1) % SHARE_SPEED_OPTIONS.length];
+    setPlaybackRate(nextRate);
+  }
+
   if (isLoading) {
     return (
       <Box mih="100vh" style={{ backgroundColor: palette.page }}>
@@ -630,6 +677,8 @@ function ShareEpisode() {
                     durationSeconds={durationSeconds}
                     episode={episode}
                     isPlaying={isPlaying}
+                    playbackRate={playbackRate}
+                    onCyclePlaybackRate={handleCyclePlaybackRate}
                     onJump={handleJump}
                     onSeek={handleSeek}
                     onTogglePlayback={togglePlayback}
