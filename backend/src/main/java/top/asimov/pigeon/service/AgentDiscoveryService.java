@@ -15,7 +15,7 @@ import top.asimov.pigeon.model.entity.SystemConfig;
 @Service
 public class AgentDiscoveryService {
 
-  private static final String FALLBACK_VERSION = "1.37.2";
+  private static final String FALLBACK_VERSION = "1.37.3";
 
   private final SystemConfigService systemConfigService;
   private final BuildProperties buildProperties;

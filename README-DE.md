@@ -129,5 +129,5 @@ Die offizielle Nutzerdokumentation liegt im englischen GitHub Wiki:
 
 <div align="center">
   <p>Mit ❤️ für Podcast-Enthusiasten erstellt!</p>
-  <p>⭐ Wenn dir PigeonPod gefällt, gib uns einen Stern auf GitHub!</p>
+  <p>⭐ Wenn dir 888PigeonPod gefällt, gib uns einen Stern auf GitHub!</p>
 </div>

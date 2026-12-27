@@ -129,5 +129,5 @@ La GitHub Wiki en inglés es la documentación de usuario oficial:
 
 <div align="center">
   <p>¡Hecho con ❤️ para los entusiastas de podcasts!</p>
-  <p>⭐ Si te gusta PigeonPod, ¡dale una estrella en GitHub!</p>
+  <p>⭐ Si te gusta 888PigeonPod, ¡dale una estrella en GitHub!</p>
 </div>

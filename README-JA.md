@@ -129,5 +129,5 @@ http://localhost:8834
 
 <div align="center">
   <p>ポッドキャスト好きのために ❤️ を込めて制作！</p>
-  <p>⭐ PigeonPod が気に入ったら GitHub で Star をお願いします。</p>
+  <p>⭐ 888PigeonPod が気に入ったら GitHub で Star をお願いします。</p>
 </div>

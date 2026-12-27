@@ -157,5 +157,5 @@ http://localhost:8834
 
 <div align="center">
   <p>为播客爱好者用 ❤️ 制作！</p>
-  <p>⭐ 如果你喜欢 PigeonPod，请在 GitHub 上给我们一个 Star。</p>
+  <p>⭐ 如果你喜歡 888PigeonPod，請在 GitHub 上給我們一個 Star。</p>
 </div>

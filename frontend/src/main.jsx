@@ -16,6 +16,13 @@ const FONT_STACK =
 const david888Theme = createTheme({
   fontFamily: FONT_STACK,
   fontFamilyMonospace: "'JetBrains Mono', 'Noto Sans TC', monospace",
+  fontSizes: {
+    xs: '0.84rem',
+    sm: '0.94rem',
+    md: '1.05rem',
+    lg: '1.2rem',
+    xl: '1.38rem',
+  },
   headings: {
     fontFamily: FONT_STACK,
     fontWeight: '700',

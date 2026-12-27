@@ -7,6 +7,7 @@ Detailed bilingual release notes per version are also maintained under [`dev-doc
 
 | Version | Date | Highlights | Release Notes |
 | --- | --- | --- | --- |
+| **v1.37.3** | 2026-12-28 | Increase CJK font scale (`fontSizes`, `Badge`, `Table`, `Button`) & remove x-height distortion for crisp Chinese readability; update GitHub Star footer to `888PigeonPod` across READMEs | [v1.37.3](dev-docs/release-notes/v1.37.3_2026-12-28.md) |
 | **v1.37.2** | 2026-12-28 | Rebrand title to **888PigeonPod 鴿子收音機** across UI/HTML/share metadata and replace app icon with custom `david888.com`-styled pigeon-radio SVG badge | [v1.37.2](dev-docs/release-notes/v1.37.2_2026-12-28.md) |
 | **v1.37.1** | 2026-12-28 | `david888.com` visual theme (Saffron Gold `#FFB010`, Deep Blue `#17324D`, Warm Cream `#FFF0CC` / Ocean Navy `#0C1927` dark mode) + `JetBrains Mono` & `Noto Sans TC` typography | [v1.37.1](dev-docs/release-notes/v1.37.1_2026-12-28.md) |
 | **v1.37.0** | 2026-12-27 | Built-in Streamable HTTP MCP Server (`/mcp`), dynamic `SKILL.md` / `llms.txt` discovery, API Key Bearer/Header auth across all REST endpoints, partial `PATCH` feed config, Pocket Casts SSO Web JWT Token login | [v1.37.0](dev-docs/release-notes/v1.37.0_2026-12-27.md) |
@@ -21,6 +22,15 @@ Detailed bilingual release notes per version are also maintained under [`dev-doc
 | **v1.31.0** | 2026-10-09 | Upstream baseline release (`aizhimou/pigeon-pod`) | [v1.31.0](dev-docs/release-notes/v1.31.0_2026-10-09.md) |
 
 ---
+
+## [1.37.3] - 2026-12-28
+
+### Improved & Branded
+- **CJK Font Size & Proportion Tuning (`frontend/src/main.jsx`, `frontend/src/theme/david888.css`)**:
+  - Removed `font-size-adjust: from-font` on root `html, body` so `JetBrains Mono` no longer shrinks `Noto Sans TC` optically.
+  - Raised Mantine global `fontSizes` (`xs: 0.84rem`, `sm: 0.94rem`, `md: 1.05rem`, `lg: 1.2rem`, `xl: 1.38rem`) and enlarged `Badge`, `Button`, `SegmentedControl`, and `Table` cell sizes so Traditional Chinese badges and tables remain comfortable to read.
+- **README Brand Alignment (`README*.md`)**:
+  - Updated the GitHub Star footer across `README.md`, `README-ZH-TW.md`, `README-ZH.md`, and all localized README copies to **`888PigeonPod`**.
 
 ## [1.37.2] - 2026-12-28
 

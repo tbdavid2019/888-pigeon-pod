@@ -68,20 +68,12 @@ body {
     BlinkMacSystemFont,
     'Segoe UI',
     sans-serif;
-  font-size-adjust: from-font;
-  line-height: 1.55;
+  line-height: 1.6;
   background-color: var(--d8-bg-base);
   color: var(--d8-text-main);
   transition:
     background-color 0.25s ease,
     color 0.25s ease;
-}
-
-@supports not (font-size-adjust: from-font) {
-  html,
-  body {
-    line-height: 1.65;
-  }
 }
 
 code,
@@ -179,8 +171,32 @@ pre {
   background-color: var(--d8-bg-elevated);
 }
 
+.mantine-Table-th,
+.mantine-Table-td {
+  font-size: 0.94rem;
+}
+
 .mantine-Table-tr {
   border-color: var(--d8-border-color);
+}
+
+/* Readable CJK sizing for badges, buttons, and segmented controls */
+.mantine-Badge-root {
+  --badge-fz-xs: 0.78rem;
+  --badge-fz-sm: 0.85rem;
+  --badge-fz-md: 0.92rem;
+  min-block-size: 1.55em;
+  height: auto;
+  padding-block: 0.14em;
+}
+
+.mantine-Button-root {
+  --button-fz-xs: 0.82rem;
+  --button-fz-sm: 0.92rem;
+}
+
+.mantine-SegmentedControl-label {
+  font-size: 0.88rem;
 }
 
 /* Top navigation bar styled directly after david888.com */

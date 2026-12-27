@@ -261,5 +261,5 @@ npm run dev
 
 <div align="center">
   <p>Made with ❤️ for podcast enthusiasts!</p>
-  <p>⭐ If you like PigeonPod, give us a star on GitHub!</p>
+  <p>⭐ If you like 888PigeonPod, give us a star on GitHub!</p>
 </div>
