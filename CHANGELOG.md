@@ -7,6 +7,7 @@ Detailed bilingual release notes per version are also maintained under [`dev-doc
 
 | Version | Date | Highlights | Release Notes |
 | --- | --- | --- | --- |
+| **v1.35.1** | 2026-12-27 | Fix `/login` white-screen crash (`loginWithPasskey` scope bug) and add fingerprint icon to Passkey button | [v1.35.1](dev-docs/release-notes/v1.35.1_2026-12-27.md) |
 | **v1.35.0** | 2026-12-27 | Configurable OpenAI-compatible LLM (`llm.glsoft.ai/v1` `group/lite` preset & custom providers), closed-vocabulary pre-defined `feed_tag` taxonomy, tag-filtered bundles, feed/episode AI summaries | [v1.35.0](dev-docs/release-notes/v1.35.0_2026-12-27.md) |
 | **v1.34.0** | 2026-12-27 | Frosted-glass bottom player modeled after `podcast.david888.com` with `0.5×–2.5×` speed popover/slider, `5s–30s` skip forward/backward, resume progress, `?t=` share links | [v1.34.0](dev-docs/release-notes/v1.34.0_2026-12-27.md) |
 | **v1.33.0** | 2026-12-27 | Home Cards / List & Parameters switcher, custom dynamic/manual/hybrid Aggregation Bundles (`/api/rss/bundle/*.xml`), 3-state per-feed API key policy (`PUBLIC`/`PRIVATE`/`INHERIT`) | [v1.33.0](dev-docs/release-notes/v1.33.0_2026-12-27.md) |
@@ -16,6 +17,13 @@ Detailed bilingual release notes per version are also maintained under [`dev-doc
 | **v1.31.0** | 2026-10-09 | Upstream baseline release (`aizhimou/pigeon-pod`) | [v1.31.0](dev-docs/release-notes/v1.31.0_2026-10-09.md) |
 
 ---
+
+## [1.35.1] - 2026-12-27
+
+### Fixed
+- **Login Page White-Screen Crash (`frontend/src/components/LoginForm.jsx`)**:
+  - Moved `loginWithPasskey` out of `useEffect` into the component body so `/login` and `/login?expired=true` render normally without throwing `ReferenceError: loginWithPasskey is not defined`.
+  - Added `IconFingerprint` to the Passkey sign-in button on `/login`.
 
 ## [1.35.0] - 2026-12-27
 

@@ -16,6 +16,7 @@ import {
   TextInput,
   Title,
 } from '@mantine/core';
+import { IconFingerprint } from '@tabler/icons-react';
 import { useForm } from '@mantine/form';
 import { useTranslation } from 'react-i18next';
 
@@ -120,8 +121,7 @@ const LoginForm = () => {
     fetchAuthStatus().then();
   }, []);
 
-  useEffect(() => {
-    const loginWithPasskey = async () => {
+  const loginWithPasskey = async () => {
     setPasskeyLoading(true);
     try {
       const username = loginForm.getValues()?.username?.trim() || '';
@@ -136,7 +136,8 @@ const LoginForm = () => {
     }
   };
 
-  if (state.authEnabled === false) {
+  useEffect(() => {
+    if (state.authEnabled === false) {
       navigate('/', { replace: true });
     }
   }, [navigate, state.authEnabled]);
@@ -249,6 +250,7 @@ const LoginForm = () => {
             <Button
               type="button"
               variant="default"
+              leftSection={<IconFingerprint size={18} />}
               loading={passkeyLoading}
               disabled={!isWebAuthnSupported()}
               onClick={loginWithPasskey}
