@@ -763,11 +763,11 @@ const UserSetting = () => {
     }
   };
 
-  const saveLlmSettings = async () => {
+  const saveLlmSettings = async (forceEnable = false, keepOpen = false) => {
     setLlmSaving(true);
     try {
       const res = await API.post('/api/ai/llm/settings', {
-        llmEnabled,
+        llmEnabled: forceEnable ? true : llmEnabled,
         llmBaseUrl,
         llmApiKey: llmApiKey.trim() ? llmApiKey.trim() : null,
         hasLlmApiKey: Boolean(systemConfig.hasLlmApiKey),
@@ -779,13 +779,17 @@ const UserSetting = () => {
       if (res.data?.code === 200 && res.data.data) {
         setSystemConfig((prev) => ({ ...prev, ...res.data.data }));
         setLlmApiKey('');
-        showSuccess(t('llm_settings_saved', { defaultValue: 'LLM settings saved' }));
-        closeLlmModal();
-      } else {
-        showError(res.data?.msg || 'Failed to save LLM settings');
+        if (!keepOpen) {
+          showSuccess(t('llm_settings_saved', { defaultValue: 'LLM settings saved' }));
+          closeLlmModal();
+        }
+        return true;
       }
+      showError(res.data?.msg || 'Failed to save LLM settings');
+      return false;
     } catch {
       showError('Failed to save LLM settings');
+      return false;
     } finally {
       setLlmSaving(false);
     }
@@ -812,18 +816,19 @@ const UserSetting = () => {
     }
   };
 
-  const runBatchAutoTag = async () => {
+  const runBatchAutoTag = async (onlyUntagged = false) => {
     setLlmBatchRunning(true);
     try {
-      const res = await API.post('/api/ai/feeds/batch-analyze', { onlyUntagged: true });
+      const savedOk = await saveLlmSettings(true, true);
+      if (!savedOk) return;
+      const res = await API.post('/api/ai/feeds/batch-analyze', { onlyUntagged });
       if (res.data?.code === 200 && res.data.data) {
-        const stats = res.data.data;
+        closeLlmModal();
+        openTagManager();
         showSuccess(
-          t('batch_ai_tag_result', {
-            defaultValue: 'Processed {{processed}} feeds (skipped {{skipped}}, failed {{failed}})',
-            processed: stats.processed ?? 0,
-            skipped: stats.skipped ?? 0,
-            failed: stats.failed ?? 0,
+          t('ai_full_scan_started_msg', {
+            defaultValue: 'AI scan started for {{total}} feeds',
+            total: res.data.data.total ?? 0,
           }),
         );
       } else {
@@ -833,6 +838,14 @@ const UserSetting = () => {
       showError('Batch AI tagging failed');
     } finally {
       setLlmBatchRunning(false);
+    }
+  };
+
+  const saveAndOpenGlobalTagManager = async () => {
+    const savedOk = await saveLlmSettings(true, true);
+    if (savedOk) {
+      closeLlmModal();
+      openTagManager();
     }
   };
 
@@ -4550,7 +4563,7 @@ const UserSetting = () => {
           ) : null}
 
           <Group justify="space-between" mt="sm" wrap="wrap">
-            <Group gap="xs">
+            <Group gap="xs" wrap="wrap">
               <Button
                 size="xs"
                 variant="light"
@@ -4559,24 +4572,34 @@ const UserSetting = () => {
               >
                 {t('test_connection', { defaultValue: 'Test Connection' })}
               </Button>
-              {systemConfig.llmEnabled ? (
-                <Button
-                  size="xs"
-                  variant="light"
-                  color="violet"
-                  leftSection={<IconSparkles size={14} />}
-                  loading={llmBatchRunning}
-                  onClick={runBatchAutoTag}
-                >
-                  {t('ai_batch_tag_untagged', { defaultValue: 'AI Auto-Tag Untagged Feeds' })}
-                </Button>
-              ) : null}
+              <Button
+                size="xs"
+                variant="light"
+                color="violet"
+                leftSection={<IconTag size={14} />}
+                loading={llmSaving}
+                onClick={saveAndOpenGlobalTagManager}
+              >
+                {t('save_and_open_global_tags', {
+                  defaultValue: 'Save & Suggest Global Tags',
+                })}
+              </Button>
+              <Button
+                size="xs"
+                variant="light"
+                color="indigo"
+                leftSection={<IconSparkles size={14} />}
+                loading={llmBatchRunning}
+                onClick={() => runBatchAutoTag(false)}
+              >
+                {t('save_and_full_scan_btn', { defaultValue: 'Save & Full Scan All' })}
+              </Button>
             </Group>
             <Group gap="xs">
               <Button variant="default" onClick={closeLlmModal}>
                 {t('cancel')}
               </Button>
-              <Button loading={llmSaving} onClick={saveLlmSettings}>
+              <Button loading={llmSaving} onClick={() => saveLlmSettings(false, false)}>
                 {t('save')}
               </Button>
             </Group>

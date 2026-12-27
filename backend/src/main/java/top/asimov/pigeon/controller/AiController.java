@@ -96,11 +96,46 @@ public class AiController {
   }
 
   @SaCheckRole("admin")
+  @PostMapping("/tags/suggest-global")
+  public SaResult suggestGlobalTaxonomy(@RequestBody(required = false) Map<String, Object> payload) {
+    int targetCount = payload != null && payload.get("targetCount") instanceof Number num
+        ? num.intValue() : 10;
+    return SaResult.data(llmService.suggestGlobalTaxonomy(targetCount));
+  }
+
+  @SaCheckRole("admin")
+  @PostMapping("/tags/apply-taxonomy")
+  public SaResult applyTaxonomy(@RequestBody Map<String, Object> payload) {
+    boolean replaceExisting = payload != null && Boolean.TRUE.equals(payload.get("replaceExisting"));
+    List<FeedTag> tags = Collections.emptyList();
+    if (payload != null && payload.get("tags") instanceof List<?> rawList) {
+      tags = rawList.stream()
+          .filter(Map.class::isInstance)
+          .map(item -> {
+            Map<?, ?> m = (Map<?, ?>) item;
+            return FeedTag.builder()
+                .slug(m.get("slug") != null ? String.valueOf(m.get("slug")) : null)
+                .name(m.get("name") != null ? String.valueOf(m.get("name")) : null)
+                .description(m.get("description") != null ? String.valueOf(m.get("description")) : null)
+                .color(m.get("color") != null ? String.valueOf(m.get("color")) : "indigo")
+                .build();
+          })
+          .toList();
+    }
+    return SaResult.data(feedTagService.applyTaxonomy(tags, replaceExisting));
+  }
+
+  @SaCheckRole("admin")
   @PostMapping("/feeds/batch-analyze")
   public SaResult batchAnalyze(@RequestBody(required = false) Map<String, Object> payload) {
-    boolean onlyUntagged = payload == null || !payload.containsKey("onlyUntagged")
-        || Boolean.TRUE.equals(payload.get("onlyUntagged"));
-    return SaResult.data(llmService.batchAnalyzeFeeds(onlyUntagged));
+    boolean onlyUntagged = payload != null && Boolean.TRUE.equals(payload.get("onlyUntagged"));
+    return SaResult.data(llmService.startBatchAnalyzeFeeds(onlyUntagged));
+  }
+
+  @SaCheckRole("admin")
+  @GetMapping("/feeds/batch-status")
+  public SaResult batchAnalyzeStatus() {
+    return SaResult.data(llmService.getBatchAnalyzeStatus());
   }
 
   @SaCheckRole("admin")

@@ -93,4 +93,32 @@ class LlmAndTagServiceTest {
     assertEquals(1, matched.size());
     assertTrue(matched.stream().anyMatch(f -> "UC_AI".equals(f.getId())));
   }
+
+  @Test
+  void parseSuggestedTaxonomy_parsesGlobalTagsCleanly() {
+    LlmService llmService = new LlmService(
+        mock(SystemConfigService.class),
+        mock(FeedTagService.class),
+        mock(ChannelMapper.class),
+        mock(PlaylistMapper.class),
+        mock(EpisodeMapper.class),
+        new ObjectMapper());
+
+    String globalReply = """
+        ```json
+        {
+          "tags": [
+            {"slug": "geopolitics", "name": "時政評論", "description": "時事政經與深度時評", "color": "orange"},
+            {"slug": "ai-tech", "name": "AI 與科技", "description": "人工智慧與軟體工程", "color": "indigo"}
+          ]
+        }
+        ```
+        """;
+
+    List<FeedTag> tags = llmService.parseSuggestedTaxonomy(globalReply);
+    assertEquals(2, tags.size());
+    assertEquals("geopolitics", tags.get(0).getSlug());
+    assertEquals("時政評論", tags.get(0).getName());
+    assertEquals("ai-tech", tags.get(1).getSlug());
+  }
 }

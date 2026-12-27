@@ -205,6 +205,48 @@ public class FeedTagService {
     return assigned;
   }
 
+  @Transactional
+  public List<FeedTag> applyTaxonomy(List<FeedTag> proposedTags, boolean replaceExisting) {
+    if (proposedTags == null || proposedTags.isEmpty()) {
+      throw new BusinessException("Tag list cannot be empty");
+    }
+    if (replaceExisting) {
+      feedTagMappingMapper.delete(null);
+      feedTagMapper.delete(null);
+    }
+
+    List<FeedTag> existingTags = listTags();
+    Map<String, FeedTag> bySlug = new LinkedHashMap<>();
+    for (FeedTag tag : existingTags) {
+      if (StringUtils.hasText(tag.getSlug())) {
+        bySlug.put(tag.getSlug().trim().toLowerCase(Locale.ROOT), tag);
+      }
+    }
+
+    for (FeedTag candidate : proposedTags) {
+      if (candidate == null || !StringUtils.hasText(candidate.getName())) {
+        continue;
+      }
+      FeedTag normalized = normalizeTag(candidate, null);
+      FeedTag existing = bySlug.get(normalized.getSlug());
+      if (existing != null) {
+        existing.setName(normalized.getName());
+        existing.setDescription(normalized.getDescription());
+        existing.setColor(normalized.getColor());
+        existing.setUpdatedAt(LocalDateTime.now());
+        feedTagMapper.updateById(existing);
+      } else {
+        normalized.setId("tag-" + UUID.randomUUID().toString().replace("-", "").substring(0, 10));
+        LocalDateTime now = LocalDateTime.now();
+        normalized.setCreatedAt(now);
+        normalized.setUpdatedAt(now);
+        feedTagMapper.insert(normalized);
+        bySlug.put(normalized.getSlug(), normalized);
+      }
+    }
+    return listTags();
+  }
+
   public static String mappingKey(String feedType, String feedId) {
     String normalizedType = StringUtils.hasText(feedType) ? feedType.trim().toUpperCase(Locale.ROOT) : "CHANNEL";
     return normalizedType + ":" + (feedId == null ? "" : feedId.trim());

@@ -1227,7 +1227,7 @@ const Home = () => {
       <TagManagerModal
         opened={tagManagerOpened}
         onClose={closeTagManager}
-        llmEnabled={true}
+        llmEnabled={Boolean(unifiedFeedDetail?.llmEnabled)}
         onTagsChanged={() => {
           fetchFeeds().then();
         }}

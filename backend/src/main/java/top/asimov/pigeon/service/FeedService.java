@@ -199,6 +199,7 @@ public class FeedService {
       detail.put("publicLinkEnabled", accessMode == top.asimov.pigeon.model.enums.RssAccessMode.PUBLIC);
       detail.put("accessMode", accessMode.name());
       detail.put("globalPublicRssEnabled", systemConfigService.isPublicRssEnabled());
+      detail.put("llmEnabled", Boolean.TRUE.equals(config.getLlmEnabled()));
       if (StringUtils.hasText(config.getUnifiedFeedCustomTitle())) {
         detail.put("customTitle", config.getUnifiedFeedCustomTitle());
       }

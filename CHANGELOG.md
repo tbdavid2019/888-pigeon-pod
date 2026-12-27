@@ -7,6 +7,7 @@ Detailed bilingual release notes per version are also maintained under [`dev-doc
 
 | Version | Date | Highlights | Release Notes |
 | --- | --- | --- | --- |
+| **v1.36.0** | 2026-12-27 | AI Global Taxonomy Discovery (scan full subscription catalog before tagging), async 3-worker Full Scan with live progress bar, zero-friction Save & Scan actions | [v1.36.0](dev-docs/release-notes/v1.36.0_2026-12-27.md) |
 | **v1.35.1** | 2026-12-27 | Fix `/login` white-screen crash (`loginWithPasskey` scope bug) and add fingerprint icon to Passkey button | [v1.35.1](dev-docs/release-notes/v1.35.1_2026-12-27.md) |
 | **v1.35.0** | 2026-12-27 | Configurable OpenAI-compatible LLM (`llm.glsoft.ai/v1` `group/lite` preset & custom providers), closed-vocabulary pre-defined `feed_tag` taxonomy, tag-filtered bundles, feed/episode AI summaries | [v1.35.0](dev-docs/release-notes/v1.35.0_2026-12-27.md) |
 | **v1.34.0** | 2026-12-27 | Frosted-glass bottom player modeled after `podcast.david888.com` with `0.5×–2.5×` speed popover/slider, `5s–30s` skip forward/backward, resume progress, `?t=` share links | [v1.34.0](dev-docs/release-notes/v1.34.0_2026-12-27.md) |
@@ -17,6 +18,16 @@ Detailed bilingual release notes per version are also maintained under [`dev-doc
 | **v1.31.0** | 2026-10-09 | Upstream baseline release (`aizhimou/pigeon-pod`) | [v1.31.0](dev-docs/release-notes/v1.31.0_2026-10-09.md) |
 
 ---
+
+## [1.36.0] - 2026-12-27
+
+### Added & Improved
+- **AI Global Taxonomy Discovery (`LlmService.suggestGlobalTaxonomy`, `FeedTagService.applyTaxonomy`, `AiController`, `TagManagerModal.jsx`)**:
+  - Added `/api/ai/tags/suggest-global` & `/api/ai/tags/apply-taxonomy` so the LLM inspects all subscribed channels & playlists together globally first and proposes a balanced closed-set taxonomy (`4–18` tag count slider) tailored to the full library.
+- **Asynchronous Full Scan & Progress Tracking (`LlmService.startBatchAnalyzeFeeds`, `GET /api/ai/feeds/batch-status`)**:
+  - Converted batch classification to an async 3-worker job with live progress polling (`<Progress>` bar + current feed title), preventing reverse-proxy/Cloudflare timeouts across large subscription lists.
+- **Zero-Friction Save & Scan (`Setting/index.jsx`)**:
+  - Added direct `Save & Suggest Global Tags` and `Save & Full Scan All` actions inside the LLM Provider modal so users can go straight from `Test Connection` to global tag discovery or full-library scan in one click.
 
 ## [1.35.1] - 2026-12-27
 
