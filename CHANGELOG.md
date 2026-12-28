@@ -29,8 +29,8 @@ Detailed bilingual release notes per version are also maintained under [`dev-doc
 ## [1.37.6] - 2026-12-28
 
 ### Fixed, Security & CI
-- **GitHub Actions CI/CD Workflow (`.github/workflows/build-and-publish.yml`)**:
-  - Updated workflow trigger on `main` to force GitHub Actions `push` event indexing and separate fast validation (`ci`: `npm ci`, `npm run lint`, `npm run build`, `mvn -B test`) on `main` pushes and PRs from multi-arch GHCR Docker image publishing (`build-and-push-image` now runs only on `release` pushes or manual `workflow_dispatch`).
+- **GitHub Actions CI/CD Workflow (`.github/workflows/docker-ghcr.yml`)**:
+  - Replaced legacy workflow file with `.github/workflows/docker-ghcr.yml` (`ci` running Node 24 lint/build + Java 17 `mvn -B test`, followed by `build-and-push-image` pushing multi-arch GHCR `:latest`, `:<branch>`, and `:<branch>-<version>` images on every push to `main` or `release`).
 - **Frontend Dependency Security Remediation (`807f6f8`, `1504149`, `frontend/package.json`, `frontend/package-lock.json`)**:
   - Upgraded `axios` (`1.23.0`), `react-router` (`7.18.8`), `vite` (`7.3.8`), and `i18next` (`^26.7.2` / `26.7.2`, peer-compatible with `react-i18next@15.7.4`), reducing open Dependabot alerts to `0` (`npm audit` 0 vulnerabilities).
 - **Code Cleanup (`frontend/src/pages/ShareEpisode/index.jsx`)**:

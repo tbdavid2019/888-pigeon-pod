@@ -1,25 +1,14 @@
-name: Build and Publish Docker Image to GHCR
+name: Build & Publish GHCR Image
 
 on:
   push:
-    paths-ignore:
-      - README*.md
-      - LICENSE
-      - documents/**
-      - dev-docs/**
-      - scripts/**
-      - .codex/**
     branches:
       - main
       - release
   pull_request:
-    paths-ignore:
-      - README*.md
-      - LICENSE
-      - documents/**
-      - dev-docs/**
-      - scripts/**
-      - .codex/**
+    branches:
+      - main
+      - release
   workflow_dispatch:
 
 env:
@@ -62,7 +51,6 @@ jobs:
 
   build-and-push-image:
     needs: ci
-    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/release' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -88,27 +76,22 @@ jobs:
           fi
           SAFE_BRANCH=$(echo "$BRANCH_NAME" | sed 's/[^a-zA-Z0-9_.-]/-/g')
           echo "branch=$SAFE_BRANCH" >> $GITHUB_OUTPUT
-          echo "Branch name (raw): $BRANCH_NAME"
-          echo "Branch name (sanitized for tag): $SAFE_BRANCH"
-
-      - name: Generate custom tag
-        id: generate-tag
-        run: |
-          CUSTOM_TAG="${{ steps.extract-branch.outputs.branch }}-${{ steps.extract-version.outputs.version }}"
-          echo "tag=$CUSTOM_TAG" >> $GITHUB_OUTPUT
-          echo "Generated tag: $CUSTOM_TAG"
 
       - name: Generate tags
         id: generate-tags
         run: |
-          TAGS="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.generate-tag.outputs.tag }}"
-          if [ "${{ steps.extract-branch.outputs.branch }}" == "release" ]; then
-            TAGS="$TAGS,${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest"
+          BASE="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}"
+          SAFE_BRANCH="${{ steps.extract-branch.outputs.branch }}"
+          VERSION="${{ steps.extract-version.outputs.version }}"
+          TAGS="${BASE}:${SAFE_BRANCH}-${VERSION},${BASE}:${SAFE_BRANCH}"
+          if [ "${{ github.event_name }}" != "pull_request" ] && { [ "$SAFE_BRANCH" == "release" ] || [ "$SAFE_BRANCH" == "main" ]; }; then
+            TAGS="${TAGS},${BASE}:latest"
           fi
           echo "tags=$TAGS" >> $GITHUB_OUTPUT
           echo "Generated tags: $TAGS"
 
       - name: Log in to the Container registry
+        if: github.event_name != 'pull_request'
         uses: docker/login-action@v3
         with:
           registry: ${{ env.REGISTRY }}
@@ -125,6 +108,8 @@ jobs:
         uses: docker/build-push-action@v5
         with:
           context: .
-          push: true
+          push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.generate-tags.outputs.tags }}
           platforms: linux/amd64,linux/arm64
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
