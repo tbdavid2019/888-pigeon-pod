@@ -26,14 +26,13 @@ public class GlobalCorsConfig {
     config.setAllowCredentials(false);
 
     UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
-    // 对 /media、/mcp 及 agent discovery 路径生效
+    // Only expose read-only public media and agent discovery docs via wildcard CORS;
+    // never grant cross-origin browser access to /mcp (to prevent cross-origin admin invocation).
     source.registerCorsConfiguration("/media/**", config);
-    source.registerCorsConfiguration("/mcp", config);
-    source.registerCorsConfiguration("/mcp/**", config);
     source.registerCorsConfiguration("/skill.md", config);
     source.registerCorsConfiguration("/api/skill.md", config);
+    source.registerCorsConfiguration("/.well-known/skill.md", config);
     source.registerCorsConfiguration("/llms.txt", config);
-    config.addExposedHeader("Mcp-Session-Id");
 
     return new CorsFilter(source);
   }

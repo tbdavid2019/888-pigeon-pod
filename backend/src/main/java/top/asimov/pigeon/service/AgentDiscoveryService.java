@@ -15,7 +15,7 @@ import top.asimov.pigeon.model.entity.SystemConfig;
 @Service
 public class AgentDiscoveryService {
 
-  private static final String FALLBACK_VERSION = "1.37.3";
+  private static final String FALLBACK_VERSION = "1.37.4";
 
   private final SystemConfigService systemConfigService;
   private final BuildProperties buildProperties;
@@ -39,12 +39,7 @@ public class AgentDiscoveryService {
     if (request == null) {
       return "https://your-pigeonpod-host";
     }
-    String forwardedProto = firstHeaderValue(request.getHeader("X-Forwarded-Proto"));
-    String forwardedHost = firstHeaderValue(request.getHeader("X-Forwarded-Host"));
-    String scheme = StringUtils.hasText(forwardedProto) ? forwardedProto : request.getScheme();
-    if (StringUtils.hasText(forwardedHost)) {
-      return scheme + "://" + forwardedHost;
-    }
+    String scheme = request.getScheme();
     String host = request.getServerName();
     int port = request.getServerPort();
     boolean defaultPort = ("http".equalsIgnoreCase(scheme) && port == 80)
@@ -74,10 +69,10 @@ public class AgentDiscoveryService {
         - [Streamable HTTP MCP Endpoint](%s/mcp): JSON-RPC 2.0 MCP server (2025-03-26 / 2024-11-05) authenticated via `Authorization: Bearer <API_KEY>` or `X-API-Key: <API_KEY>`.
         
         ## Authentication
-        Provide your PigeonPod user API Key (found in Settings -> Account -> API Key) via:
-        - `Authorization: Bearer <YOUR_API_KEY>`
-        - `X-API-Key: <YOUR_API_KEY>`
-        - `?apikey=<YOUR_API_KEY>`
+        Provide your PigeonPod **Agent / MCP Token** (`pp_agent_...`, found in Settings -> Account -> AI Agent Integration) via:
+        - `Authorization: Bearer <YOUR_AGENT_TOKEN>`
+        - `X-API-Key: <YOUR_AGENT_TOKEN>`
+        (Read-only RSS `?apikey=` keys are scoped to `/api/rss/**` only.)
         """.formatted(version, baseUrl, baseUrl, baseUrl);
   }
 
@@ -101,12 +96,12 @@ public class AgentDiscoveryService {
         
         ## 1. Authentication
         
-        Obtain the user's API Key from PigeonPod **Settings -> Account -> API Key**.
-        Pass it on every `/mcp` and `/api/**` request using **any** of:
+        Obtain the user's dedicated **Agent / MCP Token** (`pp_agent_...`) from PigeonPod **Settings -> Account -> AI Agent Integration (MCP / SKILL.md)**.
+        *(Note: Read-only RSS `?apikey=` keys are scoped exclusively to `/api/rss/**` feeds and cannot access `/mcp` or management APIs. Set `System Settings -> Base URL` when running behind TLS termination so discovery always publishes your canonical HTTPS URL.)*
+        Pass the Agent Token on every `/mcp` and management `/api/**` request using HTTP headers:
         
         - `Authorization: Bearer <YOUR_API_KEY>` (recommended)
         - `X-API-Key: <YOUR_API_KEY>`
-        - `?apikey=<YOUR_API_KEY>` (query param, also used in private RSS URLs)
         
         ---
         

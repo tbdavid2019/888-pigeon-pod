@@ -302,6 +302,7 @@ public class McpService {
   }
 
   private Map<String, Object> handleStatus() {
+    requireAdmin();
     SystemConfig config = systemConfigService.getCurrentConfig();
     Map<String, Object> result = new LinkedHashMap<>();
     result.put("version", agentDiscoveryService.resolveVersion());
@@ -459,6 +460,7 @@ public class McpService {
       return episodeService.episodePage(feedId, page, search, "default", "all");
     }
 
+    requireAdmin();
     String statusStr = stringOrDefault(args, "status", "COMPLETED").toUpperCase(Locale.ROOT);
     EpisodeStatus status = EpisodeStatus.valueOf(statusStr);
     return dashboardService.getEpisodesByStatus(status, page);
@@ -483,17 +485,42 @@ public class McpService {
   private Object handleManageBundle(Map<String, Object> args) {
     requireAdmin();
     String action = requireString(args, "action").toLowerCase(Locale.ROOT);
-    FeedBundle bundle = objectMapper.convertValue(args, FeedBundle.class);
+    Map<String, Object> normalized = normalizeBundleArgs(args);
     return switch (action) {
-      case "create" -> feedBundleService.createBundle(bundle);
+      case "create" -> feedBundleService.createBundle(objectMapper.convertValue(normalized, FeedBundle.class));
       case "update" -> {
-        String id = requireString(args, "id");
+        String id = requireString(normalized, "id");
         FeedBundle existing = feedBundleService.getBundle(id);
-        FeedBundle merged = mergeBundleFields(existing, args);
+        FeedBundle merged = mergeBundleFields(existing, normalized);
         yield feedBundleService.updateBundle(id, merged);
       }
       default -> throw new BusinessException("Unsupported bundle action: " + action + " (use create or update)");
     };
+  }
+
+  private Map<String, Object> normalizeBundleArgs(Map<String, Object> args) {
+    Map<String, Object> normalized = new LinkedHashMap<>();
+    if (args == null) {
+      return normalized;
+    }
+    Set<String> csvFields = Set.of(
+        "ruleTagIds", "ruleSources", "ruleFeedTypes", "ruleDownloadTypes",
+        "ruleLanguages", "includeFeedKeys", "excludeFeedKeys");
+    args.forEach((key, value) -> {
+      if (key == null || "action".equals(key)) {
+        return;
+      }
+      if (csvFields.contains(key) && value instanceof List<?> list) {
+        String joined = list.stream()
+            .filter(item -> item != null && StringUtils.hasText(String.valueOf(item)))
+            .map(item -> String.valueOf(item).trim())
+            .collect(java.util.stream.Collectors.joining(","));
+        normalized.put(key, joined);
+      } else {
+        normalized.put(key, value);
+      }
+    });
+    return normalized;
   }
 
   private FeedBundle mergeBundleFields(FeedBundle existing, Map<String, Object> args) {
@@ -534,7 +561,7 @@ public class McpService {
         || target.equalsIgnoreCase(tag.getName()));
   }
 
-  private void requireAdmin() {
+  protected void requireAdmin() {
     StpUtil.checkRole("admin");
   }
 

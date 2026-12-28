@@ -519,7 +519,10 @@ public class FeedBundleService {
       }
     }
 
-    RssAccessMode accessMode = RssAccessMode.resolve(input.getAccessMode(), null);
+    String rawMode = StringUtils.hasText(input.getAccessMode())
+        ? input.getAccessMode()
+        : (existing != null ? existing.getAccessMode() : null);
+    RssAccessMode accessMode = RssAccessMode.resolve(rawMode, null);
     return FeedBundle.builder()
         .title(input.getTitle().trim())
         .slug(slug)

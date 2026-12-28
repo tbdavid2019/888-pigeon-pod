@@ -21,11 +21,16 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.StringUtils;
 import top.asimov.pigeon.exception.BusinessException;
 import top.asimov.pigeon.mapper.ChannelMapper;
@@ -56,8 +61,16 @@ public class LlmService {
   private final PlaylistMapper playlistMapper;
   private final EpisodeMapper episodeMapper;
   private final ObjectMapper objectMapper;
+  private final TransactionTemplate transactionTemplate;
   private final HttpClient httpClient;
-  private final ExecutorService batchExecutor = Executors.newFixedThreadPool(3);
+  private final Object dbWriteLock = new Object();
+  private final ExecutorService batchExecutor = Executors.newFixedThreadPool(3, runnable -> {
+    Thread t = new Thread(runnable, "llm-batch-worker");
+    t.setDaemon(true);
+    return t;
+  });
+  private final AtomicBoolean batchRunning = new AtomicBoolean(false);
+  private final Object batchLock = new Object();
   private final AtomicReference<Map<String, Object>> batchStatusRef = new AtomicReference<>(
       Map.of(
           "running", false,
@@ -76,27 +89,55 @@ public class LlmService {
       PlaylistMapper playlistMapper,
       EpisodeMapper episodeMapper,
       ObjectMapper objectMapper) {
+    this(systemConfigService, feedTagService, channelMapper, playlistMapper,
+        episodeMapper, objectMapper, null);
+  }
+
+  @Autowired
+  public LlmService(
+      SystemConfigService systemConfigService,
+      FeedTagService feedTagService,
+      ChannelMapper channelMapper,
+      PlaylistMapper playlistMapper,
+      EpisodeMapper episodeMapper,
+      ObjectMapper objectMapper,
+      @Autowired(required = false) PlatformTransactionManager transactionManager) {
     this.systemConfigService = systemConfigService;
     this.feedTagService = feedTagService;
     this.channelMapper = channelMapper;
     this.playlistMapper = playlistMapper;
     this.episodeMapper = episodeMapper;
     this.objectMapper = objectMapper;
+    this.transactionTemplate = transactionManager != null
+        ? new TransactionTemplate(transactionManager)
+        : null;
     this.httpClient = HttpClient.newBuilder()
         .connectTimeout(Duration.ofSeconds(15))
         .build();
+  }
+
+  @PreDestroy
+  public void shutdown() {
+    batchExecutor.shutdownNow();
   }
 
   public Map<String, Object> testConnection(String baseUrlOverride, String apiKeyOverride,
       String modelOverride) {
     SystemConfig cfg = systemConfigService.getCurrentConfig();
     String baseUrl = StringUtils.hasText(baseUrlOverride) ? baseUrlOverride.trim() : cfg.getLlmBaseUrl();
-    String apiKey = StringUtils.hasText(apiKeyOverride) ? apiKeyOverride.trim() : cfg.getLlmApiKey();
+    String savedBase = canonicalizeBaseUrl(cfg.getLlmBaseUrl());
+    String requestedBase = canonicalizeBaseUrl(baseUrl);
+    boolean sameSavedEndpoint = StringUtils.hasText(savedBase) && savedBase.equals(requestedBase);
+    // Never forward a saved API key to a newly entered/different provider URL unless explicitly supplied
+    String apiKey = StringUtils.hasText(apiKeyOverride)
+        ? apiKeyOverride.trim()
+        : (sameSavedEndpoint ? cfg.getLlmApiKey() : null);
     String model = StringUtils.hasText(modelOverride) ? modelOverride.trim() : cfg.getLlmModel();
 
     if (!StringUtils.hasText(baseUrl) || !StringUtils.hasText(model)) {
       throw new BusinessException("LLM Base URL and Model are required");
     }
+    validateProviderBaseUrl(baseUrl);
 
     long started = System.currentTimeMillis();
     String content = invokeChatCompletion(
@@ -220,7 +261,6 @@ public class LlmService {
     return parsed;
   }
 
-  @Transactional
   public Map<String, Object> analyzeFeed(FeedType feedType, String feedId,
       boolean generateTags, boolean generateSummary) {
     SystemConfig cfg = ensureLlmReady();
@@ -283,25 +323,46 @@ public class LlmService {
         cfg.getLlmBaseUrl(), cfg.getLlmApiKey(), cfg.getLlmModel(), systemPrompt, userPrompt);
 
     ClassificationOutput parsed = parseClassificationReply(rawReply, allowedTags, maxTags);
+    if (generateTags && (!parsed.valid() || parsed.tagSlugs().isEmpty())) {
+      throw new BusinessException(
+          "LLM returned invalid JSON or zero closed tags; keeping existing tags intact");
+    }
 
-    List<FeedTag> assignedTags = generateTags
-        ? feedTagService.setFeedTags(feedType, feedId, parsed.tagSlugs(), "LLM")
-        : feedTagService.getTagsForFeed(feedType, feedId);
-
-    String summaryText = generateSummary && StringUtils.hasText(parsed.summary())
+    String generatedSummary = generateSummary && StringUtils.hasText(parsed.summary())
         ? parsed.summary().trim()
-        : feed.getAiSummary();
+        : null;
 
     LocalDateTime now = LocalDateTime.now();
-    persistFeedAiMetadata(feedType, feedId, summaryText, now);
+    Map<String, Object> persisted;
+    synchronized (dbWriteLock) {
+      if (transactionTemplate != null) {
+        persisted = transactionTemplate.execute(status -> persistClassificationAndMetadata(
+            feedType, feedId, generateTags, parsed.tagSlugs(), generatedSummary, now));
+      } else {
+        persisted = persistClassificationAndMetadata(
+            feedType, feedId, generateTags, parsed.tagSlugs(), generatedSummary, now);
+      }
+    }
 
     Map<String, Object> result = new LinkedHashMap<>();
     result.put("feedType", feedType.name());
     result.put("feedId", feedId);
-    result.put("tags", assignedTags);
-    result.put("aiSummary", summaryText);
+    result.put("tags", persisted != null ? persisted.get("tags") : List.of());
+    result.put("aiSummary", persisted != null ? persisted.get("aiSummary") : null);
     result.put("aiTaggedAt", now);
     return result;
+  }
+
+  private Map<String, Object> persistClassificationAndMetadata(FeedType feedType, String feedId,
+      boolean generateTags, List<String> tagSlugs, String generatedSummary, LocalDateTime taggedAt) {
+    List<FeedTag> assignedTags = generateTags
+        ? feedTagService.setFeedTags(feedType, feedId, tagSlugs, "LLM")
+        : feedTagService.getTagsForFeed(feedType, feedId);
+    String effectiveSummary = persistFeedAiMetadata(feedType, feedId, generatedSummary, taggedAt);
+    Map<String, Object> out = new LinkedHashMap<>();
+    out.put("tags", assignedTags);
+    out.put("aiSummary", effectiveSummary);
+    return out;
   }
 
   public Map<String, Object> getBatchAnalyzeStatus() {
@@ -313,125 +374,164 @@ public class LlmService {
    * like Cloudflare never hit 524 timeouts on large subscription libraries.
    */
   public Map<String, Object> startBatchAnalyzeFeeds(boolean onlyUntagged) {
-    Map<String, Object> current = batchStatusRef.get();
-    if (Boolean.TRUE.equals(current.get("running"))) {
-      return current;
-    }
-
-    SystemConfig cfg = ensureLlmReady();
-    if (feedTagService.listTags().isEmpty()) {
-      throw new BusinessException("Please define at least one allowed tag before running AI scan");
-    }
-    boolean genSummary = Boolean.TRUE.equals(cfg.getLlmAutoSummaryEnabled());
-
-    record TargetFeed(FeedType type, String id, String title) {}
-    List<TargetFeed> targets = new ArrayList<>();
-    int skippedCount = 0;
-
-    List<Channel> channels = channelMapper.selectList(null);
-    if (channels != null) {
-      for (Channel ch : channels) {
-        if (onlyUntagged && ch.getAiTaggedAt() != null) {
-          skippedCount++;
-          continue;
-        }
-        targets.add(new TargetFeed(FeedType.CHANNEL, ch.getId(),
-            StringUtils.hasText(ch.getCustomTitle()) ? ch.getCustomTitle() : ch.getTitle()));
+    synchronized (batchLock) {
+      if (!batchRunning.compareAndSet(false, true)) {
+        return batchStatusRef.get();
       }
-    }
-
-    List<Playlist> playlists = playlistMapper.selectList(null);
-    if (playlists != null) {
-      for (Playlist pl : playlists) {
-        if (onlyUntagged && pl.getAiTaggedAt() != null) {
-          skippedCount++;
-          continue;
-        }
-        targets.add(new TargetFeed(FeedType.PLAYLIST, pl.getId(),
-            StringUtils.hasText(pl.getCustomTitle()) ? pl.getCustomTitle() : pl.getTitle()));
-      }
-    }
-
-    final int total = targets.size();
-    final int skipped = skippedCount;
-
-    if (total == 0) {
-      Map<String, Object> doneNow = Map.of(
-          "running", false,
+      batchStatusRef.set(Map.of(
+          "running", true,
           "total", 0,
           "processed", 0,
           "succeeded", 0,
           "failed", 0,
-          "skipped", skipped,
+          "skipped", 0,
           "currentFeedTitle", "",
-          "onlyUntagged", onlyUntagged,
-          "finishedAt", LocalDateTime.now().toString());
-      batchStatusRef.set(doneNow);
-      return doneNow;
+          "onlyUntagged", onlyUntagged));
     }
 
-    batchStatusRef.set(Map.of(
-        "running", true,
-        "total", total,
-        "processed", 0,
-        "succeeded", 0,
-        "failed", 0,
-        "skipped", skipped,
-        "currentFeedTitle", targets.get(0).title(),
-        "onlyUntagged", onlyUntagged));
-
-    AtomicInteger processed = new AtomicInteger(0);
-    AtomicInteger succeeded = new AtomicInteger(0);
-    AtomicInteger failed = new AtomicInteger(0);
-    AtomicReference<String> lastError = new AtomicReference<>("");
-
-    CompletableFuture.runAsync(() -> {
-      try {
-        List<CompletableFuture<Void>> futures = new ArrayList<>();
-        for (TargetFeed target : targets) {
-          futures.add(CompletableFuture.runAsync(() -> {
-            try {
-              analyzeFeed(target.type(), target.id(), true, genSummary);
-              succeeded.incrementAndGet();
-            } catch (Exception e) {
-              failed.incrementAndGet();
-              lastError.set(e.getMessage() != null ? e.getMessage() : "Unknown error");
-              log.warn("[llm] batch analyze {} {} failed: {}",
-                  target.type(), target.id(), e.getMessage());
-            } finally {
-              int done = processed.incrementAndGet();
-              Map<String, Object> progress = new LinkedHashMap<>();
-              progress.put("running", true);
-              progress.put("total", total);
-              progress.put("processed", done);
-              progress.put("succeeded", succeeded.get());
-              progress.put("failed", failed.get());
-              progress.put("skipped", skipped);
-              progress.put("currentFeedTitle", target.title());
-              progress.put("onlyUntagged", onlyUntagged);
-              progress.put("lastError", lastError.get());
-              batchStatusRef.set(progress);
-            }
-          }, batchExecutor));
-        }
-        CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
-      } finally {
-        Map<String, Object> completed = new LinkedHashMap<>();
-        completed.put("running", false);
-        completed.put("total", total);
-        completed.put("processed", processed.get());
-        completed.put("succeeded", succeeded.get());
-        completed.put("failed", failed.get());
-        completed.put("skipped", skipped);
-        completed.put("currentFeedTitle", "");
-        completed.put("onlyUntagged", onlyUntagged);
-        completed.put("lastError", lastError.get());
-        completed.put("finishedAt", LocalDateTime.now().toString());
-        batchStatusRef.set(completed);
+    try {
+      SystemConfig cfg = ensureLlmReady();
+      if (feedTagService.listTags().isEmpty()) {
+        throw new BusinessException("Please define at least one allowed tag before running AI scan");
       }
-    });
+      boolean genSummary = Boolean.TRUE.equals(cfg.getLlmAutoSummaryEnabled());
 
-    return batchStatusRef.get();
+      record TargetFeed(FeedType type, String id, String title) {}
+      List<TargetFeed> targets = new ArrayList<>();
+      int skippedCount = 0;
+
+      List<Channel> channels = channelMapper.selectList(null);
+      if (channels != null) {
+        for (Channel ch : channels) {
+          if (onlyUntagged && ch.getAiTaggedAt() != null) {
+            skippedCount++;
+            continue;
+          }
+          targets.add(new TargetFeed(FeedType.CHANNEL, ch.getId(),
+              StringUtils.hasText(ch.getCustomTitle()) ? ch.getCustomTitle() : ch.getTitle()));
+        }
+      }
+
+      List<Playlist> playlists = playlistMapper.selectList(null);
+      if (playlists != null) {
+        for (Playlist pl : playlists) {
+          if (onlyUntagged && pl.getAiTaggedAt() != null) {
+            skippedCount++;
+            continue;
+          }
+          targets.add(new TargetFeed(FeedType.PLAYLIST, pl.getId(),
+              StringUtils.hasText(pl.getCustomTitle()) ? pl.getCustomTitle() : pl.getTitle()));
+        }
+      }
+
+      final int total = targets.size();
+      final int skipped = skippedCount;
+
+      if (total == 0) {
+        Map<String, Object> doneNow = Map.of(
+            "running", false,
+            "total", 0,
+            "processed", 0,
+            "succeeded", 0,
+            "failed", 0,
+            "skipped", skipped,
+            "currentFeedTitle", "",
+            "onlyUntagged", onlyUntagged,
+            "finishedAt", LocalDateTime.now().toString());
+        synchronized (batchLock) {
+          batchStatusRef.set(doneNow);
+          batchRunning.set(false);
+        }
+        return doneNow;
+      }
+
+      synchronized (batchLock) {
+        batchStatusRef.set(Map.of(
+            "running", true,
+            "total", total,
+            "processed", 0,
+            "succeeded", 0,
+            "failed", 0,
+            "skipped", skipped,
+            "currentFeedTitle", targets.get(0).title(),
+            "onlyUntagged", onlyUntagged));
+      }
+
+      AtomicInteger processed = new AtomicInteger(0);
+      AtomicInteger succeeded = new AtomicInteger(0);
+      AtomicInteger failed = new AtomicInteger(0);
+      AtomicReference<String> lastError = new AtomicReference<>("");
+
+      CompletableFuture.runAsync(() -> {
+        try {
+          List<CompletableFuture<Void>> futures = new ArrayList<>();
+          for (TargetFeed target : targets) {
+            futures.add(CompletableFuture.runAsync(() -> {
+              boolean ok = false;
+              try {
+                analyzeFeed(target.type(), target.id(), true, genSummary);
+                ok = true;
+              } catch (Exception e) {
+                lastError.set(e.getMessage() != null ? e.getMessage() : "Unknown error");
+                log.warn("[llm] batch analyze {} {} failed: {}",
+                    target.type(), target.id(), e.getMessage());
+              } finally {
+                synchronized (batchLock) {
+                  int done = processed.incrementAndGet();
+                  int okCount = ok ? succeeded.incrementAndGet() : succeeded.get();
+                  int failCount = ok ? failed.get() : failed.incrementAndGet();
+                  Map<String, Object> progress = new LinkedHashMap<>();
+                  progress.put("running", true);
+                  progress.put("total", total);
+                  progress.put("processed", done);
+                  progress.put("succeeded", okCount);
+                  progress.put("failed", failCount);
+                  progress.put("skipped", skipped);
+                  progress.put("currentFeedTitle", target.title());
+                  progress.put("onlyUntagged", onlyUntagged);
+                  progress.put("lastError", lastError.get());
+                  batchStatusRef.set(progress);
+                }
+              }
+            }, batchExecutor));
+          }
+          CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
+        } finally {
+          synchronized (batchLock) {
+            Map<String, Object> completed = new LinkedHashMap<>();
+            completed.put("running", false);
+            completed.put("total", total);
+            completed.put("processed", processed.get());
+            completed.put("succeeded", succeeded.get());
+            completed.put("failed", failed.get());
+            completed.put("skipped", skipped);
+            completed.put("currentFeedTitle", "");
+            completed.put("onlyUntagged", onlyUntagged);
+            completed.put("lastError", lastError.get());
+            completed.put("finishedAt", LocalDateTime.now().toString());
+            batchStatusRef.set(completed);
+            batchRunning.set(false);
+          }
+        }
+      });
+
+      return batchStatusRef.get();
+    } catch (RuntimeException e) {
+      synchronized (batchLock) {
+        batchStatusRef.set(Map.of(
+            "running", false,
+            "total", 0,
+            "processed", 0,
+            "succeeded", 0,
+            "failed", 0,
+            "skipped", 0,
+            "currentFeedTitle", "",
+            "onlyUntagged", onlyUntagged,
+            "lastError", e.getMessage() != null ? e.getMessage() : "Error"));
+        batchRunning.set(false);
+      }
+      throw e;
+    }
   }
 
   @Transactional
@@ -473,7 +573,7 @@ public class LlmService {
   public ClassificationOutput parseClassificationReply(String rawReply, List<FeedTag> allowedTags,
       int maxTags) {
     if (!StringUtils.hasText(rawReply)) {
-      return new ClassificationOutput(List.of(), "");
+      return new ClassificationOutput(List.of(), "", false);
     }
     String jsonText = extractJsonObject(rawReply);
 
@@ -494,11 +594,13 @@ public class LlmService {
 
     Set<String> matchedSlugs = new LinkedHashSet<>();
     String summary = "";
+    boolean validJson = false;
 
     try {
       JsonNode root = objectMapper.readTree(jsonText);
       JsonNode tagsNode = root.has("tagSlugs") ? root.get("tagSlugs") : root.get("tags");
-      if (tagsNode != null && tagsNode.isArray()) {
+      if (root.isObject() && tagsNode != null && tagsNode.isArray()) {
+        validJson = true;
         for (JsonNode item : tagsNode) {
           if (item == null || item.isNull()) continue;
           String candidate = item.asText("").trim().toLowerCase(Locale.ROOT);
@@ -518,18 +620,71 @@ public class LlmService {
       log.warn("[llm] JSON parse fallback for reply: {}", e.getMessage());
     }
 
-    return new ClassificationOutput(new ArrayList<>(matchedSlugs), summary);
+    return new ClassificationOutput(new ArrayList<>(matchedSlugs), summary, validJson);
+  }
+
+  public static void validateProviderBaseUrl(String rawUrl) {
+    if (!StringUtils.hasText(rawUrl)) {
+      return;
+    }
+    try {
+      URI uri = URI.create(rawUrl.trim());
+      String scheme = uri.getScheme();
+      int port = uri.getPort();
+      if ((!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme))
+          || !StringUtils.hasText(uri.getHost())
+          || uri.getRawFragment() != null
+          || port > 65535
+          || port < -1) {
+        throw new BusinessException("LLM Base URL must be a valid http:// or https:// URL without fragments");
+      }
+    } catch (IllegalArgumentException e) {
+      throw new BusinessException("LLM Base URL is malformed: " + e.getMessage());
+    }
+  }
+
+  public static String canonicalizeBaseUrl(String rawUrl) {
+    if (!StringUtils.hasText(rawUrl)) {
+      return "";
+    }
+    String trimmed = rawUrl.trim();
+    try {
+      URI uri = URI.create(trimmed);
+      if (!StringUtils.hasText(uri.getScheme()) || !StringUtils.hasText(uri.getHost())) {
+        return trimmed.replaceAll("/+$", "");
+      }
+      String scheme = uri.getScheme().toLowerCase(Locale.ROOT);
+      String host = uri.getHost().toLowerCase(Locale.ROOT);
+      int port = uri.getPort();
+      boolean defaultPort = ("http".equals(scheme) && port == 80)
+          || ("https".equals(scheme) && port == 443)
+          || port <= 0;
+      String path = uri.getRawPath() == null ? "" : uri.getRawPath().replaceAll("/+$", "");
+      String query = StringUtils.hasText(uri.getRawQuery()) ? "?" + uri.getRawQuery() : "";
+      String authority = defaultPort ? scheme + "://" + host : scheme + "://" + host + ":" + port;
+      return authority + path + query;
+    } catch (Exception ignored) {
+      return trimmed.replaceAll("/+$", "");
+    }
   }
 
   public static String resolveChatCompletionsUrl(String rawBaseUrl) {
-    String base = rawBaseUrl == null ? "" : rawBaseUrl.trim().replaceAll("/+$", "");
-    if (base.endsWith("/chat/completions")) {
-      return base;
+    String canonical = canonicalizeBaseUrl(rawBaseUrl);
+    if (!StringUtils.hasText(canonical)) {
+      return "/v1/chat/completions";
     }
-    if (base.endsWith("/v1") || base.matches(".*/v\\d+$")) {
-      return base + "/chat/completions";
+    int qIdx = canonical.indexOf('?');
+    String basePart = qIdx >= 0 ? canonical.substring(0, qIdx) : canonical;
+    String queryPart = qIdx >= 0 ? canonical.substring(qIdx) : "";
+    String resolvedPath;
+    if (basePart.endsWith("/chat/completions")) {
+      resolvedPath = basePart;
+    } else if (basePart.endsWith("/v1") || basePart.matches(".*/v\\d+$")) {
+      resolvedPath = basePart + "/chat/completions";
+    } else {
+      resolvedPath = basePart + "/v1/chat/completions";
     }
-    return base + "/v1/chat/completions";
+    return resolvedPath + queryPart;
   }
 
   protected String invokeChatCompletion(String baseUrl, String apiKey, String model,
@@ -611,23 +766,30 @@ public class LlmService {
     return eps != null ? eps : List.of();
   }
 
-  private void persistFeedAiMetadata(FeedType feedType, String feedId, String summaryText,
+  private String persistFeedAiMetadata(FeedType feedType, String feedId, String generatedSummary,
       LocalDateTime taggedAt) {
     if (feedType == FeedType.CHANNEL) {
       Channel ch = channelMapper.selectById(feedId);
       if (ch != null) {
-        ch.setAiSummary(summaryText);
+        if (StringUtils.hasText(generatedSummary)) {
+          ch.setAiSummary(generatedSummary);
+        }
         ch.setAiTaggedAt(taggedAt);
         channelMapper.updateById(ch);
+        return ch.getAiSummary();
       }
-      return;
+      return generatedSummary;
     }
     Playlist pl = playlistMapper.selectById(feedId);
     if (pl != null) {
-      pl.setAiSummary(summaryText);
+      if (StringUtils.hasText(generatedSummary)) {
+        pl.setAiSummary(generatedSummary);
+      }
       pl.setAiTaggedAt(taggedAt);
       playlistMapper.updateById(pl);
+      return pl.getAiSummary();
     }
+    return generatedSummary;
   }
 
   private String extractJsonObject(String raw) {
@@ -647,5 +809,9 @@ public class LlmService {
     return trimmed;
   }
 
-  public record ClassificationOutput(List<String> tagSlugs, String summary) {}
+  public record ClassificationOutput(List<String> tagSlugs, String summary, boolean valid) {
+    public ClassificationOutput(List<String> tagSlugs, String summary) {
+      this(tagSlugs, summary, true);
+    }
+  }
 }

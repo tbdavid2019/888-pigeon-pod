@@ -252,7 +252,19 @@ public class FeedService {
 
   public FeedConfigUpdateResult updateConfig(FeedType type, String id,
       Map<String, Object> payload) {
-    Map<String, Object> safePayload = payload == null ? Map.of() : payload;
+    Map<String, Object> safePayload = payload == null
+        ? new java.util.HashMap<>() : new java.util.HashMap<>(payload);
+    if (!safePayload.containsKey("accessMode") && !safePayload.containsKey("publicLinkEnabled")) {
+      Feed existing = detail(type, id);
+      if (existing != null) {
+        if (StringUtils.hasText(existing.getAccessMode())) {
+          safePayload.put("accessMode", existing.getAccessMode());
+        }
+        if (existing.getPublicLinkEnabled() != null) {
+          safePayload.put("publicLinkEnabled", existing.getPublicLinkEnabled());
+        }
+      }
+    }
     return switch (type) {
       case CHANNEL -> channelService.updateChannelConfig(id, objectMapper.convertValue(safePayload, Channel.class));
       case PLAYLIST -> playlistService.updatePlaylistConfig(id, objectMapper.convertValue(safePayload, Playlist.class));
@@ -263,6 +275,7 @@ public class FeedService {
    * Partial config update for agents/REST PATCH: merges only provided keys onto the existing
    * feed or unified configuration without resetting omitted fields.
    */
+  @org.springframework.transaction.annotation.Transactional
   public Map<String, Object> patchConfig(String typeRaw, String id, Map<String, Object> payload) {
     Map<String, Object> safePayload = payload == null ? Map.of() : payload;
     if ("unified".equalsIgnoreCase(typeRaw) || "all".equalsIgnoreCase(id)) {
@@ -275,9 +288,11 @@ public class FeedService {
           : (current != null ? current.getUnifiedFeedLanguage() : null);
       systemConfigService.updateUnifiedFeedAppearance(customTitle, language);
       if (safePayload.get("accessMode") instanceof String modeStr) {
-        updateUnifiedAccessMode(modeStr);
+        top.asimov.pigeon.model.enums.RssAccessMode mode =
+            top.asimov.pigeon.model.enums.RssAccessMode.resolve(modeStr, null);
+        systemConfigService.updateUnifiedAccessMode(mode);
       } else if (safePayload.get("publicLinkEnabled") instanceof Boolean enabled) {
-        updateUnifiedPublicLink(enabled);
+        systemConfigService.updatePublicRssSettings(null, enabled);
       }
       return unifiedDetail();
     }
@@ -288,24 +303,25 @@ public class FeedService {
     Map<String, Object> merged = objectMapper.convertValue(existing, Map.class);
     safePayload.forEach((key, value) -> {
       if (!"id".equals(key) && !"type".equals(key) && !"customCoverExt".equals(key)
-          && !"tags".equals(key)) {
+          && !"tags".equals(key) && !"accessMode".equals(key) && !"publicLinkEnabled".equals(key)) {
         merged.put(key, value);
       }
     });
+    updateConfig(type, id, merged);
     if (safePayload.containsKey("accessMode") && safePayload.get("accessMode") instanceof String modeStr) {
       top.asimov.pigeon.model.enums.RssAccessMode mode =
           top.asimov.pigeon.model.enums.RssAccessMode.resolve(modeStr, null);
-      merged.put("accessMode", mode.name());
-      merged.put("publicLinkEnabled", mode == top.asimov.pigeon.model.enums.RssAccessMode.PUBLIC);
+      switch (type) {
+        case CHANNEL -> channelService.updateAccessMode(id, mode);
+        case PLAYLIST -> playlistService.updateAccessMode(id, mode);
+      }
     } else if (safePayload.containsKey("publicLinkEnabled")
         && safePayload.get("publicLinkEnabled") instanceof Boolean enabled) {
-      top.asimov.pigeon.model.enums.RssAccessMode mode = enabled
-          ? top.asimov.pigeon.model.enums.RssAccessMode.PUBLIC
-          : top.asimov.pigeon.model.enums.RssAccessMode.INHERIT;
-      merged.put("accessMode", mode.name());
-      merged.put("publicLinkEnabled", enabled);
+      switch (type) {
+        case CHANNEL -> channelService.updatePublicLinkEnabled(id, enabled);
+        case PLAYLIST -> playlistService.updatePublicLinkEnabled(id, enabled);
+      }
     }
-    updateConfig(type, id, merged);
     Feed updated = detail(type, id);
     @SuppressWarnings("unchecked")
     Map<String, Object> result = objectMapper.convertValue(updated, Map.class);

@@ -7,6 +7,7 @@ Detailed bilingual release notes per version are also maintained under [`dev-doc
 
 | Version | Date | Highlights | Release Notes |
 | --- | --- | --- | --- |
+| **v1.37.4** | 2026-12-28 | Triple Code Review security & reliability hardening: separate Agent/MCP token (`pp_agent_*`) from read-only RSS keys, remove wildcard `/mcp` CORS, atomic LLM batch locks & transactions, MyBatis `llmApiKey` null clearing, safe tag taxonomy merge | [v1.37.4](dev-docs/release-notes/v1.37.4_2026-12-28.md) |
 | **v1.37.3** | 2026-12-28 | Increase CJK font scale (`fontSizes`, `Badge`, `Table`, `Button`) & remove x-height distortion for crisp Chinese readability; update GitHub Star footer to `888PigeonPod` across READMEs | [v1.37.3](dev-docs/release-notes/v1.37.3_2026-12-28.md) |
 | **v1.37.2** | 2026-12-28 | Rebrand title to **888PigeonPod 鴿子收音機** across UI/HTML/share metadata and replace app icon with custom `david888.com`-styled pigeon-radio SVG badge | [v1.37.2](dev-docs/release-notes/v1.37.2_2026-12-28.md) |
 | **v1.37.1** | 2026-12-28 | `david888.com` visual theme (Saffron Gold `#FFB010`, Deep Blue `#17324D`, Warm Cream `#FFF0CC` / Ocean Navy `#0C1927` dark mode) + `JetBrains Mono` & `Noto Sans TC` typography | [v1.37.1](dev-docs/release-notes/v1.37.1_2026-12-28.md) |
@@ -22,6 +23,20 @@ Detailed bilingual release notes per version are also maintained under [`dev-doc
 | **v1.31.0** | 2026-10-09 | Upstream baseline release (`aizhimou/pigeon-pod`) | [v1.31.0](dev-docs/release-notes/v1.31.0_2026-10-09.md) |
 
 ---
+
+## [1.37.4] - 2026-12-28
+
+### Security & Reliability (Triple Code Review Hardening)
+- **Dedicated Agent / MCP Token Separation (`V61__Add_agent_api_key.sql`, `ApiKeyAuthInterceptor`, `AccountService`, `Setting/index.jsx`)**:
+  - Separated `user.agent_api_key` (`pp_agent_...`) for `/mcp` and management APIs from `user.api_key` (strictly scoped to `/api/rss/**`), prevented `User` JSON responses from serializing `agentApiKey`, used column-scoped `LambdaUpdateWrapper` writes in `AccountService` to avoid token restoration races, and blocked path-traversal variants in `ApiKeyAuthInterceptor`.
+  - Blocked Agent tokens from account/credential endpoints (Passkeys, passwords, user management, LLM provider credentials) with explicit HTTP `403`, and preloaded existing Agent tokens cleanly in Settings without risking accidental rotation.
+- **MCP Protocol, CORS & RBAC Hardening (`McpController`, `GlobalCorsConfig`, `McpService`, `AgentDiscoveryService`)**:
+  - Removed `/mcp` from wildcard browser CORS; rejected non-notification JSON-RPC requests missing `id` with HTTP `400`; enforced admin role on `pigeon_status` and dashboard-mode `pigeon_list_episodes`; converted `ruleTagIds` arrays to CSV cleanly in `pigeon_manage_bundle`.
+  - Stopped trusting unvalidated `X-Forwarded-Host` / `X-Forwarded-Proto` headers in `AgentDiscoveryService.resolveBaseUrl` and removed query-param `?apikey=` recommendations from `SKILL.md` management instructions.
+- **LLM Batch Concurrency, Transactions & Key Isolation (`LlmService`, `SystemConfigService`, `SystemConfig`, `FeedTagService`, `FeedService`)**:
+  - Added `AtomicBoolean` + synchronized status transitions, monotonic progress snapshots, `@PreDestroy` daemon shutdown, `TransactionTemplate` atomicity across `setFeedTags` + `aiTaggedAt`, and malformed JSON / empty taxonomy protection so bad LLM replies or concurrent taxonomy edits never wipe existing tags.
+  - Preserved all `llm*` fields in `SystemConfigService.cloneConfig` so general settings updates never null out LLM config under `FieldStrategy.ALWAYS`, and unified URI validation/canonicalization (`?query` preserved, `#fragment` rejected) in `LlmService`.
+  - Preserved existing `FeedTag.id` (with slug/name fallback and rename cleanup) and `feed_bundle.rule_tag_ids` when replacing taxonomy, restored explicit `accessMode` updates on API `PUT` while omitting `accessMode`/`publicLinkEnabled` from UI `PUT` saves, and kept `FeedService.patchConfig` `@Transactional` even when `baseUrl` is unset.
 
 ## [1.37.3] - 2026-12-28
 

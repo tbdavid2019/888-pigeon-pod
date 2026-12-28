@@ -4,8 +4,11 @@ import cn.dev33.satoken.annotation.SaCheckLogin;
 import cn.dev33.satoken.annotation.SaCheckRole;
 import cn.dev33.satoken.util.SaResult;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
+import java.util.HashMap;
 import java.util.Map;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -27,9 +30,12 @@ import top.asimov.pigeon.service.FeedBundleService;
 public class FeedBundleController {
 
   private final FeedBundleService feedBundleService;
+  private final ObjectMapper objectMapper;
 
-  public FeedBundleController(FeedBundleService feedBundleService) {
+  @Autowired
+  public FeedBundleController(FeedBundleService feedBundleService, ObjectMapper objectMapper) {
     this.feedBundleService = feedBundleService;
+    this.objectMapper = objectMapper;
   }
 
   @GetMapping("/list")
@@ -72,7 +78,15 @@ public class FeedBundleController {
 
   @SaCheckRole("admin")
   @PutMapping("/{id}")
-  public SaResult update(@PathVariable String id, @RequestBody FeedBundle bundle) {
+  public SaResult update(@PathVariable String id, @RequestBody Map<String, Object> payload) {
+    Map<String, Object> safePayload = payload == null ? new HashMap<>() : new HashMap<>(payload);
+    if (!safePayload.containsKey("accessMode")) {
+      FeedBundle existing = feedBundleService.getBundle(id);
+      if (existing != null && existing.getAccessMode() != null) {
+        safePayload.put("accessMode", existing.getAccessMode());
+      }
+    }
+    FeedBundle bundle = objectMapper.convertValue(safePayload, FeedBundle.class);
     return SaResult.data(feedBundleService.updateBundle(id, bundle));
   }
 

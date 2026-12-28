@@ -250,19 +250,41 @@ public class SystemConfigService {
   public SystemConfig updateLlmSettings(Boolean enabled, String baseUrl, String apiKey,
       Boolean hasApiKey, String model, Boolean autoTagEnabled, Boolean autoSummaryEnabled,
       Integer maxTagsPerFeed) {
+    return updateLlmSettings(enabled, true, baseUrl, apiKey, hasApiKey, true, model,
+        autoTagEnabled, autoSummaryEnabled, maxTagsPerFeed);
+  }
+
+  @Transactional
+  public SystemConfig updateLlmSettings(Boolean enabled, boolean updateBaseUrl, String baseUrl,
+      String apiKey, Boolean hasApiKey, boolean updateModel, String model,
+      Boolean autoTagEnabled, Boolean autoSummaryEnabled, Integer maxTagsPerFeed) {
     SystemConfig config = ensureExists();
     if (enabled != null) {
       config.setLlmEnabled(enabled);
     }
-    config.setLlmBaseUrl(StringUtils.hasText(baseUrl) ? baseUrl.trim() : null);
-    if (apiKey != null) {
-      if (StringUtils.hasText(apiKey)) {
+    if (updateBaseUrl) {
+      String normalizedNewBase = StringUtils.hasText(baseUrl) ? baseUrl.trim() : null;
+      if (normalizedNewBase != null) {
+        LlmService.validateProviderBaseUrl(normalizedNewBase);
+      }
+      String previousBase = LlmService.canonicalizeBaseUrl(config.getLlmBaseUrl());
+      String incomingBase = LlmService.canonicalizeBaseUrl(normalizedNewBase);
+      boolean endpointChanged = !previousBase.equals(incomingBase);
+
+      config.setLlmBaseUrl(normalizedNewBase);
+      if (apiKey != null && StringUtils.hasText(apiKey)) {
         config.setLlmApiKey(apiKey.trim());
-      } else if (!Boolean.TRUE.equals(hasApiKey)) {
+      } else if (endpointChanged || !Boolean.TRUE.equals(hasApiKey)) {
         config.setLlmApiKey(null);
       }
+    } else if (apiKey != null && StringUtils.hasText(apiKey)) {
+      config.setLlmApiKey(apiKey.trim());
+    } else if (!Boolean.TRUE.equals(hasApiKey)) {
+      config.setLlmApiKey(null);
     }
-    config.setLlmModel(StringUtils.hasText(model) ? model.trim() : null);
+    if (updateModel) {
+      config.setLlmModel(StringUtils.hasText(model) ? model.trim() : null);
+    }
     if (autoTagEnabled != null) {
       config.setLlmAutoTagEnabled(autoTagEnabled);
     }
@@ -648,6 +670,13 @@ public class SystemConfigService {
         .ytDlpAutoUpdateIntervalHours(source.getYtDlpAutoUpdateIntervalHours())
         .ytDlpLastCheckedAt(source.getYtDlpLastCheckedAt())
         .ytDlpLatestVersion(source.getYtDlpLatestVersion())
+        .llmEnabled(source.getLlmEnabled())
+        .llmBaseUrl(source.getLlmBaseUrl())
+        .llmApiKey(source.getLlmApiKey())
+        .llmModel(source.getLlmModel())
+        .llmAutoTagEnabled(source.getLlmAutoTagEnabled())
+        .llmAutoSummaryEnabled(source.getLlmAutoSummaryEnabled())
+        .llmMaxTagsPerFeed(source.getLlmMaxTagsPerFeed())
         .build();
   }
 

@@ -335,9 +335,10 @@ const FeedDetail = () => {
     };
   }, [refreshTimer]);
 
-  // Update feed config
+  // Update feed config (omit accessMode/publicLinkEnabled managed by Subscribe Policy controls)
   const updateFeedConfig = async () => {
-    const res = await API.put(`/api/feed/${type}/config/${feedId}`, feed);
+    const { accessMode: _am, publicLinkEnabled: _ple, ...configPayload } = feed || {};
+    const res = await API.put(`/api/feed/${type}/config/${feedId}`, configPayload);
     const { code, msg, data } = res.data;
 
     if (code !== 200) {
@@ -399,15 +400,16 @@ const FeedDetail = () => {
       }
     }
 
-    // Now update the title and language
+    // Now update the title and language (omit accessMode/publicLinkEnabled managed by Subscribe Policy controls)
+    const { accessMode: _am, publicLinkEnabled: _ple, ...feedFields } = feed || {};
     const res = isBundle
       ? await API.put(`/api/feed/bundle/${feedId}`, {
-          ...feed,
+          ...feedFields,
           title: editingTitle?.trim() || feed?.title,
           language: editingLanguage || null,
         })
       : await API.put(`/api/feed/${type}/config/${feedId}`, {
-          ...feed,
+          ...feedFields,
           customTitle: editingTitle,
           language: editingLanguage || null,
         });
@@ -1819,6 +1821,9 @@ const FeedDetail = () => {
         feedId={isUnified ? 'all' : feed?.id}
         feedTitle={feed?.customTitle || feed?.title}
         isAdmin={isAdmin}
+        onAccessUpdated={() => {
+          fetchFeedDetail().then();
+        }}
       />
 
       <FeedBundleModal

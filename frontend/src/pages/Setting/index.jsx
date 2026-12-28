@@ -374,6 +374,12 @@ const UserSetting = () => {
 
   // Public RSS & Podcast Description Footer
   const [publicRssSaving, setPublicRssSaving] = useState(false);
+  const [agentApiKey, setAgentApiKey] = useState('');
+  const [agentKeyLoaded, setAgentKeyLoaded] = useState(false);
+  const [showAgentKey, setShowAgentKey] = useState(false);
+  const [agentKeyLoading, setAgentKeyLoading] = useState(false);
+  const [manualCopyData, setManualCopyData] = useState(null);
+  const agentKeyRequestSeqRef = useRef(0);
   const [podcastFooterOpened, { open: openPodcastFooter, close: closePodcastFooter }] = useDisclosure(false);
   const [podcastFooterEnabled, setPodcastFooterEnabled] = useState(false);
   const [podcastFooterText, setPodcastFooterText] = useState('');
@@ -585,12 +591,28 @@ const UserSetting = () => {
     }
   }, [isAdmin]);
 
+  const fetchAgentApiKey = useCallback(async () => {
+    const reqSeq = ++agentKeyRequestSeqRef.current;
+    try {
+      if (!isAdmin) return;
+      const res = await API.get('/api/account/agent-api-key?createIfMissing=false');
+      const { code, data } = res.data;
+      if (code === 200 && reqSeq === agentKeyRequestSeqRef.current) {
+        setAgentApiKey(typeof data === 'string' ? data : '');
+        setAgentKeyLoaded(true);
+      }
+    } catch (error) {
+      console.error('Failed to fetch agent token:', error);
+    }
+  }, [isAdmin]);
+
   useEffect(() => {
     if (!state.user || !isAdmin) return;
     fetchSystemConfig().catch(() => {});
     fetchNotificationConfig().catch(() => {});
     fetchCookies().catch(() => {});
-  }, [fetchCookies, fetchNotificationConfig, fetchSystemConfig, state.user, isAdmin]);
+    fetchAgentApiKey().catch(() => {});
+  }, [fetchAgentApiKey, fetchCookies, fetchNotificationConfig, fetchSystemConfig, state.user, isAdmin]);
 
   const fetchYtDlpRuntime = useCallback(async () => {
     try {
@@ -1170,6 +1192,51 @@ const UserSetting = () => {
       localStorage.setItem('user', JSON.stringify(user));
     } else {
       showError(msg);
+    }
+  };
+
+  const generateAgentApiKey = async () => {
+    const reqSeq = ++agentKeyRequestSeqRef.current;
+    setAgentKeyLoading(true);
+    try {
+      const res = await API.post('/api/account/generate-agent-api-key');
+      const { code, msg, data } = res.data;
+      if (code === 200 && data) {
+        if (reqSeq === agentKeyRequestSeqRef.current) {
+          setAgentApiKey(data);
+          setAgentKeyLoaded(true);
+        }
+        showSuccess(t('agent_token_generated', { defaultValue: 'Agent / MCP Token updated' }));
+        return data;
+      }
+      showError(msg || 'Failed to generate Agent token');
+      return null;
+    } catch {
+      showError('Failed to generate Agent token');
+      return null;
+    } finally {
+      setAgentKeyLoading(false);
+    }
+  };
+
+  const ensureAgentApiKey = async () => {
+    const reqSeq = ++agentKeyRequestSeqRef.current;
+    setAgentKeyLoading(true);
+    try {
+      const res = await API.get('/api/account/agent-api-key');
+      const { code, data } = res.data;
+      if (code === 200 && data) {
+        if (reqSeq === agentKeyRequestSeqRef.current) {
+          setAgentApiKey(data);
+          setAgentKeyLoaded(true);
+        }
+        return data;
+      }
+      return null;
+    } catch {
+      return null;
+    } finally {
+      setAgentKeyLoading(false);
     }
   };
 
@@ -1956,30 +2023,50 @@ const UserSetting = () => {
                 );
                 const skillUrl = `${agentBaseUrl}/skill.md`;
                 const mcpUrl = `${agentBaseUrl}/mcp`;
-                const apiKeyOrPlaceholder = state.user?.apiKey || '<YOUR_API_KEY>';
-                const mcpConfigJson = JSON.stringify(
-                  {
-                    mcpServers: {
-                      pigeonpod: {
-                        type: 'http',
-                        url: mcpUrl,
-                        headers: {
-                          Authorization: `Bearer ${apiKeyOrPlaceholder}`,
+                const buildMcpJson = (tokenValue) =>
+                  JSON.stringify(
+                    {
+                      mcpServers: {
+                        pigeonpod: {
+                          type: 'http',
+                          url: mcpUrl,
+                          headers: {
+                            Authorization: `Bearer ${tokenValue || '<YOUR_AGENT_TOKEN>'}`,
+                          },
                         },
                       },
                     },
-                  },
-                  null,
-                  2,
-                );
-                const agentPrompt = `Please manage my PigeonPod podcast server at ${agentBaseUrl}.\nSKILL.md: ${skillUrl}\nMCP Endpoint: ${mcpUrl}\nAuth Header: Authorization: Bearer ${apiKeyOrPlaceholder}\n\nInspect SKILL.md or connect via MCP tools (pigeon_list_feeds, pigeon_add_feed, pigeon_update_feed_config, pigeon_set_feed_access_mode) to add or adjust subscriptions.`;
+                    null,
+                    2,
+                  );
+                const buildAgentPrompt = (tokenValue) =>
+                  `Please manage my 888PigeonPod podcast server at ${agentBaseUrl}.\nSKILL.md: ${skillUrl}\nMCP Endpoint: ${mcpUrl}\nAuth Header: Authorization: Bearer ${tokenValue || '<YOUR_AGENT_TOKEN>'}\n\nInspect SKILL.md or connect via MCP tools (pigeon_list_feeds, pigeon_add_feed, pigeon_update_feed_config, pigeon_set_feed_access_mode) to add or adjust subscriptions.`;
 
                 const copyWithNotice = (text, label) => {
                   copyToClipboard(
                     text,
                     () => showSuccess(`${t('copied')}: ${label}`),
-                    () => showError(text),
+                    () => setManualCopyData({ label, text }),
                   );
+                };
+
+                const copyMcpWithToken = async (kind) => {
+                  const tokenValue = await ensureAgentApiKey();
+                  if (!tokenValue) {
+                    showError('Failed to obtain Agent Token');
+                    return;
+                  }
+                  if (kind === 'json') {
+                    copyWithNotice(
+                      buildMcpJson(tokenValue),
+                      t('copy_mcp_json', { defaultValue: 'Copy MCP JSON' }),
+                    );
+                  } else {
+                    copyWithNotice(
+                      buildAgentPrompt(tokenValue),
+                      t('copy_agent_prompt', { defaultValue: 'Copy Muse / OpenClaw Prompt' }),
+                    );
+                  }
                 };
 
                 return (
@@ -1995,9 +2082,84 @@ const UserSetting = () => {
                       <Text size="xs" c="dimmed">
                         {t('agent_integration_desc', {
                           defaultValue:
-                            'Give Muse, OpenClaw, or any MCP client your Base URL + API Key to list, add, and tune subscriptions automatically.',
+                            'Use the dedicated Agent / MCP Token (isolated from RSS links & account passwords) with Muse, OpenClaw, or any MCP client.',
                         })}
                       </Text>
+                      {isAdmin ? (
+                        <Group gap="xs" wrap="wrap" align="center">
+                          <Text size="xs" fw={600}>
+                            Agent Token:
+                          </Text>
+                          {agentApiKey ? (
+                            <PasswordInput
+                              value={agentApiKey}
+                              readOnly
+                              variant="default"
+                              size="xs"
+                              style={{ flex: 1, minWidth: 200, maxWidth: 320 }}
+                              visible={showAgentKey}
+                              onVisibilityChange={setShowAgentKey}
+                              rightSection={
+                                <ActionIcon
+                                  variant="transparent"
+                                  size="xs"
+                                  onClick={() => setShowAgentKey(!showAgentKey)}
+                                  aria-label="Toggle Agent Token visibility"
+                                >
+                                  {showAgentKey ? <IconEyeOff size={14} /> : <IconEye size={14} />}
+                                </ActionIcon>
+                              }
+                            />
+                          ) : agentKeyLoaded ? (
+                            <Button
+                              size="xs"
+                              variant="light"
+                              loading={agentKeyLoading}
+                              onClick={generateAgentApiKey}
+                            >
+                              {t('generate_agent_token_btn', { defaultValue: 'Generate Agent Token' })}
+                            </Button>
+                          ) : (
+                            <Button
+                              size="xs"
+                              variant="subtle"
+                              loading={agentKeyLoading}
+                              onClick={fetchAgentApiKey}
+                            >
+                              {t('refresh', { defaultValue: 'Retry' })}
+                            </Button>
+                          )}
+                          {agentApiKey ? (
+                            <>
+                              <ActionIcon
+                                variant="light"
+                                size="sm"
+                                loading={agentKeyLoading}
+                                onClick={async () => {
+                                  const latest = await ensureAgentApiKey();
+                                  if (latest) {
+                                    copyWithNotice(latest, 'Agent Token');
+                                  } else {
+                                    showError('Failed to obtain Agent Token');
+                                  }
+                                }}
+                                title={t('copy', { defaultValue: 'Copy' })}
+                              >
+                                <IconCopy size={14} />
+                              </ActionIcon>
+                              <ActionIcon
+                                variant="light"
+                                size="sm"
+                                loading={agentKeyLoading}
+                                onClick={generateAgentApiKey}
+                                title={t('rotate_agent_token', { defaultValue: 'Rotate Agent Token' })}
+                              >
+                                <IconRefresh size={14} />
+                              </ActionIcon>
+                            </>
+                          ) : null}
+                        </Group>
+                      ) : null}
                       <Group gap="xs" wrap="wrap">
                         <Button
                           size="xs"
@@ -2017,36 +2179,32 @@ const UserSetting = () => {
                         >
                           {t('copy_skill_url', { defaultValue: 'Copy SKILL.md URL' })}
                         </Button>
-                        <Button
-                          size="xs"
-                          variant="filled"
-                          color="indigo"
-                          leftSection={<IconCopy size={13} />}
-                          onClick={() =>
-                            copyWithNotice(
-                              mcpConfigJson,
-                              t('copy_mcp_json', { defaultValue: 'MCP Config JSON' }),
-                            )
-                          }
-                        >
-                          {t('copy_mcp_json', { defaultValue: 'Copy MCP JSON' })}
-                        </Button>
-                        <Button
-                          size="xs"
-                          variant="outline"
-                          color="indigo"
-                          leftSection={<IconCopy size={13} />}
-                          onClick={() =>
-                            copyWithNotice(
-                              agentPrompt,
-                              t('copy_agent_prompt', { defaultValue: 'Muse / OpenClaw Prompt' }),
-                            )
-                          }
-                        >
-                          {t('copy_agent_prompt', {
-                            defaultValue: 'Copy Muse / OpenClaw Prompt',
-                          })}
-                        </Button>
+                        {isAdmin ? (
+                          <>
+                            <Button
+                              size="xs"
+                              variant="filled"
+                              color="indigo"
+                              loading={agentKeyLoading}
+                              leftSection={<IconCopy size={13} />}
+                              onClick={() => copyMcpWithToken('json')}
+                            >
+                              {t('copy_mcp_json', { defaultValue: 'Copy MCP JSON' })}
+                            </Button>
+                            <Button
+                              size="xs"
+                              variant="outline"
+                              color="indigo"
+                              loading={agentKeyLoading}
+                              leftSection={<IconCopy size={13} />}
+                              onClick={() => copyMcpWithToken('prompt')}
+                            >
+                              {t('copy_agent_prompt', {
+                                defaultValue: 'Copy Muse / OpenClaw Prompt',
+                              })}
+                            </Button>
+                          </>
+                        ) : null}
                         <Button
                           size="xs"
                           variant="subtle"
@@ -4730,6 +4888,30 @@ const UserSetting = () => {
               </Button>
             </Group>
           </Group>
+        </Stack>
+      </Modal>
+
+      <Modal
+        opened={Boolean(manualCopyData)}
+        onClose={() => setManualCopyData(null)}
+        title={manualCopyData?.label || t('copy', { defaultValue: 'Copy' })}
+        size="md"
+      >
+        <Stack gap="xs">
+          <Text size="xs" c="dimmed">
+            {t('clipboard_unavailable_manual', {
+              defaultValue: 'Clipboard access is unavailable; please copy the value below manually.',
+            })}
+          </Text>
+          <Textarea
+            value={manualCopyData?.text || ''}
+            readOnly
+            autosize
+            minRows={3}
+            maxRows={10}
+            styles={{ input: { fontFamily: 'var(--pp-font-mono)', fontSize: '12px' } }}
+            onFocus={(e) => e.target.select()}
+          />
         </Stack>
       </Modal>
 

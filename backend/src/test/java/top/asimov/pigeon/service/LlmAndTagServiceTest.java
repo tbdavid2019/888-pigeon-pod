@@ -45,8 +45,13 @@ class LlmAndTagServiceTest {
         """;
 
     LlmService.ClassificationOutput out = llmService.parseClassificationReply(rawReply, allowed, 2);
+    assertTrue(out.valid());
     assertEquals(List.of("ai-tech", "finance"), out.tagSlugs());
     assertEquals("這是一個聚焦 AI 趨勢與科技股分析的 Podcast 頻道。", out.summary());
+
+    LlmService.ClassificationOutput invalidOut = llmService.parseClassificationReply("not valid json", allowed, 2);
+    assertEquals(false, invalidOut.valid());
+    assertTrue(invalidOut.tagSlugs().isEmpty());
   }
 
   @Test
@@ -59,6 +64,11 @@ class LlmAndTagServiceTest {
         LlmService.resolveChatCompletionsUrl("https://api.example.com"));
     assertEquals("https://custom.host/api/chat/completions",
         LlmService.resolveChatCompletionsUrl("https://custom.host/api/chat/completions"));
+    assertEquals("https://my.azure.example/openai/v1/chat/completions?api-version=2024-02-01",
+        LlmService.resolveChatCompletionsUrl("https://my.azure.example/openai/v1/?api-version=2024-02-01"));
+    assertEquals(
+        LlmService.canonicalizeBaseUrl("https://host.example/v1?route=a"),
+        LlmService.canonicalizeBaseUrl("https://HOST.EXAMPLE/v1/?route=a"));
   }
 
   @Test

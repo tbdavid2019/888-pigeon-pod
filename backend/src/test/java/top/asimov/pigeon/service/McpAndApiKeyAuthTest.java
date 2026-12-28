@@ -5,14 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import cn.dev33.satoken.apikey.SaApiKeyManager;
-import cn.dev33.satoken.apikey.model.ApiKeyModel;
-import cn.dev33.satoken.apikey.template.SaApiKeyTemplate;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import java.nio.charset.StandardCharsets;
@@ -27,10 +23,11 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import top.asimov.pigeon.config.ApiKeyAuthInterceptor;
 import top.asimov.pigeon.config.OutboundProxyHolder;
 import top.asimov.pigeon.controller.McpController;
+import top.asimov.pigeon.mapper.UserMapper;
 import top.asimov.pigeon.mapper.UserPocketCastsMapper;
 import top.asimov.pigeon.model.entity.SystemConfig;
+import top.asimov.pigeon.model.entity.User;
 import top.asimov.pigeon.model.entity.UserPocketCasts;
-import top.asimov.pigeon.model.enums.FeedType;
 import top.asimov.pigeon.model.response.EpisodeStatisticsResponse;
 
 class McpAndApiKeyAuthTest {
@@ -59,14 +56,17 @@ class McpAndApiKeyAuthTest {
   }
 
   @Test
-  void shouldFallbackToForwardedHeadersForSkillBaseUrl() {
+  void shouldIgnoreSpoofedForwardedHeadersInDiscoveryBaseUrl() {
     SystemConfigService systemConfigService = mock(SystemConfigService.class);
     when(systemConfigService.getCurrentConfig()).thenReturn(SystemConfig.builder().build());
 
     AgentDiscoveryService service = new AgentDiscoveryService(systemConfigService);
     MockHttpServletRequest request = new MockHttpServletRequest();
-    request.addHeader("X-Forwarded-Proto", "https");
-    request.addHeader("X-Forwarded-Host", "ipod.david888.com");
+    request.setScheme("https");
+    request.setServerName("ipod.david888.com");
+    request.setServerPort(443);
+    request.addHeader("X-Forwarded-Proto", "http");
+    request.addHeader("X-Forwarded-Host", "attacker.example.com");
 
     assertEquals("https://ipod.david888.com", service.resolveBaseUrl(request));
   }
@@ -74,39 +74,83 @@ class McpAndApiKeyAuthTest {
   @Test
   void shouldExtractApiKeyFromHeadersAndQueryParams() {
     MockHttpServletRequest bearerReq = new MockHttpServletRequest();
-    bearerReq.addHeader("Authorization", "Bearer ak-test-123");
-    assertEquals("ak-test-123", ApiKeyAuthInterceptor.extractApiKey(bearerReq));
+    bearerReq.addHeader("Authorization", "Bearer pp_agent_123");
+    assertEquals("pp_agent_123", ApiKeyAuthInterceptor.extractApiKey(bearerReq));
 
     MockHttpServletRequest xApiKeyReq = new MockHttpServletRequest();
-    xApiKeyReq.addHeader("X-API-Key", "ak-test-456");
-    assertEquals("ak-test-456", ApiKeyAuthInterceptor.extractApiKey(xApiKeyReq));
+    xApiKeyReq.addHeader("X-API-Key", "pp_agent_456");
+    assertEquals("pp_agent_456", ApiKeyAuthInterceptor.extractApiKey(xApiKeyReq));
 
     MockHttpServletRequest queryReq = new MockHttpServletRequest();
-    queryReq.setParameter("apikey", "ak-test-789");
-    assertEquals("ak-test-789", ApiKeyAuthInterceptor.extractApiKey(queryReq));
+    queryReq.setParameter("apikey", "pp_agent_789");
+    assertEquals(null, ApiKeyAuthInterceptor.extractApiKey(queryReq));
   }
 
   @Test
-  void shouldRejectInvalidApiKeyWith401Json() throws Exception {
-    SaApiKeyTemplate prev = SaApiKeyManager.getSaApiKeyTemplate();
-    try {
-      SaApiKeyTemplate mockTemplate = mock(SaApiKeyTemplate.class);
-      when(mockTemplate.checkApiKey("bad-key")).thenThrow(new RuntimeException("invalid"));
-      SaApiKeyManager.setSaApiKeyTemplate(mockTemplate);
+  void shouldRejectRssOnlyKeyAndInvalidAgentTokenWith401Json() throws Exception {
+    UserMapper userMapper = mock(UserMapper.class);
+    when(userMapper.selectOne(any())).thenReturn(null);
 
-      ApiKeyAuthInterceptor interceptor = new ApiKeyAuthInterceptor(objectMapper);
-      MockHttpServletRequest request = new MockHttpServletRequest("POST", "/mcp");
-      request.addHeader("Authorization", "Bearer bad-key");
-      MockHttpServletResponse response = new MockHttpServletResponse();
+    ApiKeyAuthInterceptor interceptor = new ApiKeyAuthInterceptor(objectMapper, userMapper);
+    MockHttpServletRequest request = new MockHttpServletRequest("POST", "/mcp");
+    request.addHeader("Authorization", "Bearer rss-only-key");
+    MockHttpServletResponse response = new MockHttpServletResponse();
 
-      boolean allowed = interceptor.preHandle(request, response, new Object());
-      assertFalse(allowed);
-      assertEquals(401, response.getStatus());
-      assertTrue(response.getHeader("WWW-Authenticate").contains("Bearer"));
-      assertTrue(response.getContentAsString().contains("Invalid API key"));
-    } finally {
-      SaApiKeyManager.setSaApiKeyTemplate(prev);
-    }
+    boolean allowed = interceptor.preHandle(request, response, new Object());
+    assertFalse(allowed);
+    assertEquals(401, response.getStatus());
+    assertTrue(response.getHeader("WWW-Authenticate").contains("Bearer"));
+    assertTrue(response.getContentAsString().contains("RSS-only"));
+  }
+
+  @Test
+  void shouldRejectAgentTokenForCredentialAndAccountEndpointsWith403() throws Exception {
+    UserMapper userMapper = mock(UserMapper.class);
+    when(userMapper.selectOne(any())).thenReturn(
+        User.builder().id("0").username("david").agentApiKey("pp_agent_valid").build());
+
+    ApiKeyAuthInterceptor interceptor = new ApiKeyAuthInterceptor(objectMapper, userMapper);
+    MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/account/passkey/register/options");
+    request.addHeader("Authorization", "Bearer pp_agent_valid");
+    MockHttpServletResponse response = new MockHttpServletResponse();
+
+    boolean allowed = interceptor.preHandle(request, response, new Object());
+    assertFalse(allowed);
+    assertEquals(403, response.getStatus());
+    assertTrue(response.getContentAsString().contains("Agent token cannot access"));
+  }
+
+  @Test
+  void shouldRestrictApiKeyFromAccountAndProviderCredentialPaths() {
+    assertTrue(ApiKeyAuthInterceptor.isApiKeyAllowedPath("/mcp"));
+    assertTrue(ApiKeyAuthInterceptor.isApiKeyAllowedPath("/api/feed/list"));
+    assertTrue(ApiKeyAuthInterceptor.isApiKeyAllowedPath("/api/episode/list/ch1"));
+    assertTrue(ApiKeyAuthInterceptor.isApiKeyAllowedPath("/api/dashboard/statistics"));
+    assertTrue(ApiKeyAuthInterceptor.isApiKeyAllowedPath("/api/ai/tags"));
+    assertTrue(ApiKeyAuthInterceptor.isApiKeyAllowedPath("/api/ai/feeds/channel/ch1/analyze"));
+    assertFalse(ApiKeyAuthInterceptor.isApiKeyAllowedPath("/api/account/passkey/register/options"));
+    assertFalse(ApiKeyAuthInterceptor.isApiKeyAllowedPath("/api/account/change-username"));
+    assertFalse(ApiKeyAuthInterceptor.isApiKeyAllowedPath("/api/account/reset-password"));
+    assertFalse(ApiKeyAuthInterceptor.isApiKeyAllowedPath("/api/account/generate-api-key"));
+    assertFalse(ApiKeyAuthInterceptor.isApiKeyAllowedPath("/api/ai/llm/settings"));
+    assertFalse(ApiKeyAuthInterceptor.isApiKeyAllowedPath("/api/pocketcasts/connect"));
+    assertFalse(ApiKeyAuthInterceptor.isApiKeyAllowedPath("/api/feed/../account/change-username"));
+    assertFalse(ApiKeyAuthInterceptor.isApiKeyAllowedPath("/api/feed/;v=1/../account/change-username"));
+    assertFalse(ApiKeyAuthInterceptor.isApiKeyAllowedPath("/api/feed%2F..%2Faccount/change-username"));
+  }
+
+  @Test
+  void shouldNeverSerializeAgentApiKeyInUserJson() throws Exception {
+    User user = User.builder()
+        .id("0")
+        .username("david")
+        .apiKey("rss-key-1")
+        .agentApiKey("pp_agent_secret")
+        .role("admin")
+        .build();
+    String json = objectMapper.writeValueAsString(user);
+    assertFalse(json.contains("pp_agent_secret"));
+    assertTrue(json.contains("rss-key-1"));
   }
 
   @Test
@@ -131,8 +175,19 @@ class McpAndApiKeyAuthTest {
 
     McpService mcpService = new McpService(
         feedService, feedBundleService, episodeService, dashboardService,
-        systemConfigService, feedTagService, llmService, agentDiscoveryService, objectMapper);
+        systemConfigService, feedTagService, llmService, agentDiscoveryService, objectMapper) {
+      @Override
+      protected void requireAdmin() {
+        // Admin role check verified separately in Sa-Token context
+      }
+    };
     McpController controller = new McpController(mcpService);
+
+    ResponseEntity<?> missingIdResp = controller.handlePost(
+        Map.of("jsonrpc", "2.0", "method", "tools/call", "params", Map.of()),
+        null,
+        new MockHttpServletRequest());
+    assertEquals(HttpStatus.BAD_REQUEST, missingIdResp.getStatusCode());
 
     ResponseEntity<?> initResp = controller.handlePost(
         Map.of("jsonrpc", "2.0", "id", 1, "method", "initialize",
@@ -175,6 +230,15 @@ class McpAndApiKeyAuthTest {
     when(feedBundleService.listBundles()).thenReturn(List.of());
     Map<String, Object> feedsRes = mcpService.callTool("pigeon_list_feeds", Map.of());
     assertEquals(false, feedsRes.get("isError"));
+
+    when(feedBundleService.createBundle(any())).thenAnswer(inv -> inv.getArgument(0));
+    Map<String, Object> bundleRes = mcpService.callTool("pigeon_manage_bundle", Map.of(
+        "action", "create",
+        "title", "Tech Shows",
+        "mode", "AUTO",
+        "ruleTagIds", List.of("tag-ai", "tag-news")));
+    assertEquals(false, bundleRes.get("isError"));
+    assertTrue(bundleRes.toString().contains("tag-ai,tag-news"));
   }
 
   @Test

@@ -149,13 +149,15 @@ public class AiController {
   public SaResult updateLlmSettings(@RequestBody Map<String, Object> payload) {
     Boolean enabled = payload != null && payload.containsKey("llmEnabled")
         ? Boolean.TRUE.equals(payload.get("llmEnabled")) : null;
-    String baseUrl = payload != null && payload.get("llmBaseUrl") != null
+    boolean updateBaseUrl = payload != null && payload.containsKey("llmBaseUrl");
+    String baseUrl = updateBaseUrl && payload.get("llmBaseUrl") != null
         ? String.valueOf(payload.get("llmBaseUrl")) : null;
     String apiKey = payload != null && payload.containsKey("llmApiKey") && payload.get("llmApiKey") != null
         ? String.valueOf(payload.get("llmApiKey")) : null;
     Boolean hasApiKey = payload != null && payload.containsKey("hasLlmApiKey")
         ? Boolean.TRUE.equals(payload.get("hasLlmApiKey")) : Boolean.TRUE;
-    String model = payload != null && payload.get("llmModel") != null
+    boolean updateModel = payload != null && payload.containsKey("llmModel");
+    String model = updateModel && payload.get("llmModel") != null
         ? String.valueOf(payload.get("llmModel")) : null;
     Boolean autoTag = payload != null && payload.containsKey("llmAutoTagEnabled")
         ? Boolean.TRUE.equals(payload.get("llmAutoTagEnabled")) : null;
@@ -164,7 +166,8 @@ public class AiController {
     Integer maxTags = payload != null && payload.get("llmMaxTagsPerFeed") instanceof Number num
         ? num.intValue() : null;
     SystemConfig updated = systemConfigService.updateLlmSettings(
-        enabled, baseUrl, apiKey, hasApiKey, model, autoTag, autoSummary, maxTags);
+        enabled, updateBaseUrl, baseUrl, apiKey, hasApiKey, updateModel, model,
+        autoTag, autoSummary, maxTags);
     return SaResult.data(accountService.sanitizePublicConfig(updated));
   }
 

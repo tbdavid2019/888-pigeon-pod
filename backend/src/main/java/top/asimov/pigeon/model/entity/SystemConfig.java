@@ -1,5 +1,6 @@
 package top.asimov.pigeon.model.entity;
 
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import java.time.LocalDateTime;
@@ -92,8 +93,14 @@ public class SystemConfig {
   private String ytDlpLatestVersion;
 
   private Boolean llmEnabled;
+
+  @TableField(updateStrategy = FieldStrategy.ALWAYS)
   private String llmBaseUrl;
+
+  @TableField(updateStrategy = FieldStrategy.ALWAYS)
   private String llmApiKey;
+
+  @TableField(updateStrategy = FieldStrategy.ALWAYS)
   private String llmModel;
   private Boolean llmAutoTagEnabled;
   private Boolean llmAutoSummaryEnabled;

@@ -5,6 +5,7 @@ import cn.dev33.satoken.apikey.template.SaApiKeyUtil;
 import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.google.api.client.http.HttpRequestInitializer;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -134,6 +135,8 @@ public class AccountService {
     for (User user : users) {
       user.setPassword(null);
       user.setSalt(null);
+      user.setApiKey(null);
+      user.setAgentApiKey(null);
     }
     return users;
   }
@@ -154,10 +157,11 @@ public class AccountService {
 
     String salt = PasswordUtil.generateSalt(16);
     String encryptedPassword = PasswordUtil.generateEncryptedPassword(newPassword, salt);
-    user.setPassword(encryptedPassword);
-    user.setSalt(salt);
-    user.setUpdatedAt(LocalDateTime.now());
-    userMapper.updateById(user);
+    userMapper.update(null, new LambdaUpdateWrapper<User>()
+        .eq(User::getId, userId)
+        .set(User::getPassword, encryptedPassword)
+        .set(User::getSalt, salt)
+        .set(User::getUpdatedAt, LocalDateTime.now()));
   }
 
   /**
@@ -225,9 +229,61 @@ public class AccountService {
         .setTitle(user.getUsername())
         .setExpiresTime(-1);
     SaApiKeyUtil.saveApiKey(akModel);
-    user.setApiKey(akModel.getApiKey());
-    userMapper.updateById(user);
+    userMapper.update(null, new LambdaUpdateWrapper<User>()
+        .eq(User::getId, loginId)
+        .set(User::getApiKey, akModel.getApiKey())
+        .set(User::getUpdatedAt, LocalDateTime.now()));
     return akModel.getApiKey();
+  }
+
+  /**
+   * Generates or rotates a dedicated Agent / MCP API token distinct from RSS feed keys.
+   */
+  public String generateAgentApiKey() {
+    String loginId = StpUtil.getLoginIdAsString();
+    User user = userMapper.selectById(loginId);
+    if (ObjectUtils.isEmpty(user)) {
+      throw new BusinessException(
+          messageSource.getMessage("user.not.found", null, LocaleContextHolder.getLocale()));
+    }
+    String token = "pp_agent_" + java.util.UUID.randomUUID().toString().replace("-", "");
+    userMapper.update(null, new LambdaUpdateWrapper<User>()
+        .eq(User::getId, loginId)
+        .set(User::getAgentApiKey, token)
+        .set(User::getUpdatedAt, LocalDateTime.now()));
+    return token;
+  }
+
+  public String getOrCreateAgentApiKey() {
+    return getOrCreateAgentApiKey(true);
+  }
+
+  public synchronized String getOrCreateAgentApiKey(boolean createIfMissing) {
+    String loginId = StpUtil.getLoginIdAsString();
+    User user = userMapper.selectById(loginId);
+    if (ObjectUtils.isEmpty(user)) {
+      throw new BusinessException(
+          messageSource.getMessage("user.not.found", null, LocaleContextHolder.getLocale()));
+    }
+    if (StringUtils.hasText(user.getAgentApiKey())) {
+      return user.getAgentApiKey();
+    }
+    if (!createIfMissing) {
+      return "";
+    }
+    String candidate = "pp_agent_" + java.util.UUID.randomUUID().toString().replace("-", "");
+    int updated = userMapper.update(null, new LambdaUpdateWrapper<User>()
+        .eq(User::getId, loginId)
+        .and(w -> w.isNull(User::getAgentApiKey).or().eq(User::getAgentApiKey, ""))
+        .set(User::getAgentApiKey, candidate)
+        .set(User::getUpdatedAt, LocalDateTime.now()));
+    if (updated > 0) {
+      return candidate;
+    }
+    User refreshed = userMapper.selectById(loginId);
+    return refreshed != null && StringUtils.hasText(refreshed.getAgentApiKey())
+        ? refreshed.getAgentApiKey()
+        : generateAgentApiKey();
   }
 
   /**
@@ -255,10 +311,13 @@ public class AccountService {
           messageSource.getMessage("user.username.taken", null, LocaleContextHolder.getLocale()));
     }
 
-    user.setUsername(newUsername);
-    user.setUpdatedAt(LocalDateTime.now());
-    userMapper.updateById(user);
-    return user;
+    LocalDateTime now = LocalDateTime.now();
+    userMapper.update(null, new LambdaUpdateWrapper<User>()
+        .eq(User::getId, userId)
+        .set(User::getUsername, newUsername)
+        .set(User::getUpdatedAt, now));
+    User updated = userMapper.selectById(userId);
+    return updated != null ? updated : user;
   }
 
   /**
@@ -320,10 +379,11 @@ public class AccountService {
     // Update to new password
     String salt = PasswordUtil.generateSalt(16);
     String encryptedPassword = PasswordUtil.generateEncryptedPassword(newPassword, salt);
-    user.setPassword(encryptedPassword);
-    user.setSalt(salt);
-    user.setUpdatedAt(LocalDateTime.now());
-    userMapper.updateById(user);
+    userMapper.update(null, new LambdaUpdateWrapper<User>()
+        .eq(User::getId, userId)
+        .set(User::getPassword, encryptedPassword)
+        .set(User::getSalt, salt)
+        .set(User::getUpdatedAt, LocalDateTime.now()));
   }
 
   /**
@@ -361,10 +421,11 @@ public class AccountService {
       throw new BusinessException(
           messageSource.getMessage("user.not.found", null, LocaleContextHolder.getLocale()));
     }
-    user.setDateFormat(dateFormat);
-    user.setUpdatedAt(LocalDateTime.now());
-    userMapper.updateById(user);
-    return user.getDateFormat();
+    userMapper.update(null, new LambdaUpdateWrapper<User>()
+        .eq(User::getId, userId)
+        .set(User::getDateFormat, dateFormat)
+        .set(User::getUpdatedAt, LocalDateTime.now()));
+    return dateFormat;
   }
 
   /**

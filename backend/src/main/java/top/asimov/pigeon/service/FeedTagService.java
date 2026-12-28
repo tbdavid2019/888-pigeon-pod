@@ -155,52 +155,54 @@ public class FeedTagService {
   public List<FeedTag> setFeedTags(FeedType feedType, String feedId, List<String> tagIdsOrSlugs,
       String source) {
     String normalizedType = feedType != null ? feedType.name() : FeedType.CHANNEL.name();
+    String resolvedSource = StringUtils.hasText(source) ? source.trim().toUpperCase(Locale.ROOT) : "MANUAL";
+
+    Map<String, FeedTag> selectedTags = new LinkedHashMap<>();
+    if (tagIdsOrSlugs != null && !tagIdsOrSlugs.isEmpty()) {
+      List<FeedTag> allTags = listTags();
+      Map<String, FeedTag> byIdOrSlug = new LinkedHashMap<>();
+      for (FeedTag tag : allTags) {
+        byIdOrSlug.put(tag.getId().toLowerCase(Locale.ROOT), tag);
+        if (StringUtils.hasText(tag.getSlug())) {
+          byIdOrSlug.put(tag.getSlug().toLowerCase(Locale.ROOT), tag);
+        }
+      }
+
+      for (String candidate : tagIdsOrSlugs) {
+        if (!StringUtils.hasText(candidate)) continue;
+        FeedTag matched = byIdOrSlug.get(candidate.trim().toLowerCase(Locale.ROOT));
+        if (matched != null) {
+          selectedTags.put(matched.getId(), matched);
+        }
+      }
+    }
+    boolean hasInputEntries = tagIdsOrSlugs != null && !tagIdsOrSlugs.isEmpty();
+    if (("LLM".equals(resolvedSource) || hasInputEntries) && selectedTags.isEmpty()) {
+      throw new BusinessException(
+          "Selected tags no longer exist in taxonomy; keeping existing tags intact");
+    }
+
     feedTagMappingMapper.delete(
         new LambdaQueryWrapper<FeedTagMapping>()
             .eq(FeedTagMapping::getFeedType, normalizedType)
             .eq(FeedTagMapping::getFeedId, feedId));
 
-    if (tagIdsOrSlugs == null || tagIdsOrSlugs.isEmpty()) {
+    if (selectedTags.isEmpty()) {
       return Collections.emptyList();
     }
-
-    List<FeedTag> allTags = listTags();
-    Map<String, FeedTag> byIdOrSlug = new LinkedHashMap<>();
-    for (FeedTag tag : allTags) {
-      byIdOrSlug.put(tag.getId().toLowerCase(Locale.ROOT), tag);
-      if (StringUtils.hasText(tag.getSlug())) {
-        byIdOrSlug.put(tag.getSlug().toLowerCase(Locale.ROOT), tag);
-      }
-    }
-
-    Set<String> selectedIds = new LinkedHashSet<>();
-    for (String candidate : tagIdsOrSlugs) {
-      if (!StringUtils.hasText(candidate)) continue;
-      FeedTag matched = byIdOrSlug.get(candidate.trim().toLowerCase(Locale.ROOT));
-      if (matched != null) {
-        selectedIds.add(matched.getId());
-      }
-    }
-
-    String resolvedSource = StringUtils.hasText(source) ? source.trim().toUpperCase(Locale.ROOT) : "MANUAL";
     LocalDateTime now = LocalDateTime.now();
     List<FeedTag> assigned = new ArrayList<>();
-    for (String tagId : selectedIds) {
+    for (Map.Entry<String, FeedTag> entry : selectedTags.entrySet()) {
       FeedTagMapping mapping = FeedTagMapping.builder()
           .id(UUID.randomUUID().toString().replace("-", ""))
           .feedType(normalizedType)
           .feedId(feedId)
-          .tagId(tagId)
+          .tagId(entry.getKey())
           .source(resolvedSource)
           .createdAt(now)
           .build();
       feedTagMappingMapper.insert(mapping);
-      for (FeedTag t : allTags) {
-        if (Objects.equals(t.getId(), tagId)) {
-          assigned.add(t);
-          break;
-        }
-      }
+      assigned.add(entry.getValue());
     }
     return assigned;
   }
@@ -210,31 +212,71 @@ public class FeedTagService {
     if (proposedTags == null || proposedTags.isEmpty()) {
       throw new BusinessException("Tag list cannot be empty");
     }
-    if (replaceExisting) {
-      feedTagMappingMapper.delete(null);
-      feedTagMapper.delete(null);
+
+    List<FeedTag> validCandidates = new ArrayList<>();
+    for (FeedTag candidate : proposedTags) {
+      if (candidate != null && StringUtils.hasText(candidate.getName())) {
+        validCandidates.add(candidate);
+      }
+    }
+    if (validCandidates.isEmpty()) {
+      throw new BusinessException("Tag list cannot be empty");
     }
 
     List<FeedTag> existingTags = listTags();
     Map<String, FeedTag> bySlug = new LinkedHashMap<>();
+    Map<String, FeedTag> byName = new LinkedHashMap<>();
     for (FeedTag tag : existingTags) {
       if (StringUtils.hasText(tag.getSlug())) {
         bySlug.put(tag.getSlug().trim().toLowerCase(Locale.ROOT), tag);
       }
+      if (StringUtils.hasText(tag.getName())) {
+        byName.put(tag.getName().trim().toLowerCase(Locale.ROOT), tag);
+      }
     }
 
-    for (FeedTag candidate : proposedTags) {
-      if (candidate == null || !StringUtils.hasText(candidate.getName())) {
-        continue;
+    Set<String> incomingSlugs = new LinkedHashSet<>();
+    for (FeedTag candidate : validCandidates) {
+      if (StringUtils.hasText(candidate.getSlug())) {
+        incomingSlugs.add(candidate.getSlug().trim().toLowerCase(Locale.ROOT));
       }
-      FeedTag normalized = normalizeTag(candidate, null);
-      FeedTag existing = bySlug.get(normalized.getSlug());
+    }
+
+    Set<String> keptTagIds = new LinkedHashSet<>();
+    for (FeedTag candidate : validCandidates) {
+      String trimmedName = candidate.getName().trim();
+      FeedTag existing = null;
+      if (StringUtils.hasText(candidate.getSlug())) {
+        FeedTag bySlugMatch = bySlug.get(candidate.getSlug().trim().toLowerCase(Locale.ROOT));
+        if (bySlugMatch != null && !keptTagIds.contains(bySlugMatch.getId())) {
+          existing = bySlugMatch;
+        }
+      }
+      if (existing == null) {
+        FeedTag byNameMatch = byName.get(trimmedName.toLowerCase(Locale.ROOT));
+        boolean slugOwnedByAnotherCandidate = byNameMatch != null
+            && StringUtils.hasText(byNameMatch.getSlug())
+            && incomingSlugs.contains(byNameMatch.getSlug().trim().toLowerCase(Locale.ROOT));
+        if (byNameMatch != null
+            && !keptTagIds.contains(byNameMatch.getId())
+            && !slugOwnedByAnotherCandidate) {
+          existing = byNameMatch;
+        }
+      }
+      if (!StringUtils.hasText(candidate.getSlug())) {
+        candidate.setSlug(existing != null ? existing.getSlug() : generateSlug(trimmedName));
+      }
+      FeedTag normalized = normalizeTag(candidate, existing);
       if (existing != null) {
+        if (StringUtils.hasText(existing.getName())) {
+          byName.remove(existing.getName().trim().toLowerCase(Locale.ROOT));
+        }
         existing.setName(normalized.getName());
         existing.setDescription(normalized.getDescription());
         existing.setColor(normalized.getColor());
         existing.setUpdatedAt(LocalDateTime.now());
         feedTagMapper.updateById(existing);
+        keptTagIds.add(existing.getId());
       } else {
         normalized.setId("tag-" + UUID.randomUUID().toString().replace("-", "").substring(0, 10));
         LocalDateTime now = LocalDateTime.now();
@@ -242,6 +284,18 @@ public class FeedTagService {
         normalized.setUpdatedAt(now);
         feedTagMapper.insert(normalized);
         bySlug.put(normalized.getSlug(), normalized);
+        keptTagIds.add(normalized.getId());
+      }
+    }
+
+    if (replaceExisting) {
+      for (FeedTag oldTag : existingTags) {
+        if (oldTag != null && StringUtils.hasText(oldTag.getId())
+            && !keptTagIds.contains(oldTag.getId())) {
+          feedTagMappingMapper.delete(
+              new LambdaQueryWrapper<FeedTagMapping>().eq(FeedTagMapping::getTagId, oldTag.getId()));
+          feedTagMapper.deleteById(oldTag.getId());
+        }
       }
     }
     return listTags();

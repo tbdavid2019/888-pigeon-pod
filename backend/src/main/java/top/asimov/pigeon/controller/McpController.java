@@ -51,9 +51,13 @@ public class McpController {
         ? castStringMap(raw)
         : Map.of();
 
-    // JSON-RPC notification (no id): acknowledge cleanly with 202 Accepted
+    // JSON-RPC notifications (method starts with "notifications/" and id is omitted): acknowledge with 202 Accepted
     if (id == null) {
-      return ResponseEntity.status(HttpStatus.ACCEPTED).build();
+      if (method.startsWith("notifications/")) {
+        return ResponseEntity.status(HttpStatus.ACCEPTED).build();
+      }
+      return ResponseEntity.badRequest()
+          .body(jsonRpcError(null, -32600, "Invalid Request: missing id for method " + method));
     }
 
     String resolvedSessionId = StringUtils.hasText(sessionId)

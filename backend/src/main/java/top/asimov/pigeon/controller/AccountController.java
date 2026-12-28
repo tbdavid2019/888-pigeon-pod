@@ -97,6 +97,19 @@ public class AccountController {
     return SaResult.data(apiKey);
   }
 
+  @SaCheckRole("admin")
+  @PostMapping("/generate-agent-api-key")
+  public SaResult generateAgentApiKey() {
+    return SaResult.data(accountService.generateAgentApiKey());
+  }
+
+  @SaCheckRole("admin")
+  @GetMapping("/agent-api-key")
+  public SaResult getAgentApiKey(
+      @RequestParam(defaultValue = "true") boolean createIfMissing) {
+    return SaResult.data(accountService.getOrCreateAgentApiKey(createIfMissing));
+  }
+
   @PostMapping("/reset-password")
   public SaResult resetPassword(@RequestBody User user) {
     accountService.resetPassword(

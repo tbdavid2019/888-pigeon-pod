@@ -26,6 +26,9 @@ public class User {
 
   private String apiKey;
 
+  @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+  private String agentApiKey;
+
   private String role; // admin | user
 
   private String dateFormat;
