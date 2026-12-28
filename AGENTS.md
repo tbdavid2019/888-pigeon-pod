@@ -96,6 +96,9 @@ pigeon-pod/                                             // Project root
 - Always use Context7 MCP when I need library/API documentation, code generation, setup or configuration steps without me having to explicitly ask.
 - When you need to add or modify features, or especially when I mention that you need to design/write a solution for a certain requirement, first read the dev-docs/architecture/architecture-design-zh.md document to understand the overall technical architecture of the project.
 - Every time you talk to me, start with "Captain".
+- **Versioning & Release Policy (Lightweight Routine Pushes)**:
+  - For routine bug fixes, UI tweaks, CI edits, or dependency updates: **do NOT bump version numbers** (`backend/pom.xml`, `frontend/package.json`, `frontend/index.html`, `AgentDiscoveryService.java`). Record changes under `## [Unreleased]` in `CHANGELOG.md` and push normally—`.github/workflows/docker-ghcr.yml` automatically updates GHCR `:latest`, `:<branch>`, and `:sha-<7chars>`.
+  - Bump versions across those files, promote `[Unreleased]` entries to a new `## [X.Y.Z]` release section (plus `dev-docs/release-notes/`), and tag `vX.Y.Z` ONLY for major features, explicit rollback milestones, or GitHub Releases.
 
 ## 6. Backend code rules
 These rules apply ONLY when editing or generating code under `backend/**`.

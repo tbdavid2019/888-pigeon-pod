@@ -83,7 +83,8 @@ jobs:
           BASE="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}"
           SAFE_BRANCH="${{ steps.extract-branch.outputs.branch }}"
           VERSION="${{ steps.extract-version.outputs.version }}"
-          TAGS="${BASE}:${SAFE_BRANCH}-${VERSION},${BASE}:${SAFE_BRANCH}"
+          SHORT_SHA="${GITHUB_SHA::7}"
+          TAGS="${BASE}:${SAFE_BRANCH}-${VERSION},${BASE}:${SAFE_BRANCH},${BASE}:sha-${SHORT_SHA}"
           if [ "${{ github.event_name }}" != "pull_request" ] && { [ "$SAFE_BRANCH" == "release" ] || [ "$SAFE_BRANCH" == "main" ]; }; then
             TAGS="${TAGS},${BASE}:latest"
           fi

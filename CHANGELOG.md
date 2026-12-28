@@ -26,6 +26,13 @@ Detailed bilingual release notes per version are also maintained under [`dev-doc
 
 ---
 
+## [Unreleased]
+
+### Changed & Documented
+- **Lightweight Versioning Policy (`AGENTS.md`, `.github/workflows/docker-ghcr.yml`)**:
+  - Standardized routine bugfixes, UI polish, and dependency updates to log under `[Unreleased]` without bumping version numbers across 4 files on every push; version bumps remain reserved for major feature releases and GitHub Release milestones.
+  - Added immutable `:sha-<7chars>` GHCR Docker tags alongside `:latest`, `:<branch>`, and `:<branch>-<version>` so routine pushes remain rollback-safe without version increments.
+
 ## [1.37.6] - 2026-12-28
 
 ### Fixed, Security & CI
