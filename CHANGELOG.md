@@ -7,6 +7,7 @@ Detailed bilingual release notes per version are also maintained under [`dev-doc
 
 | Version | Date | Highlights | Release Notes |
 | --- | --- | --- | --- |
+| **v1.37.5** | 2026-12-28 | Passkey-first login card with collapsible password fallback + unauthenticated Public RSS Directory showcase (`GET /api/public/feeds`) on `/login` | [v1.37.5](dev-docs/release-notes/v1.37.5_2026-12-28.md) |
 | **v1.37.4** | 2026-12-28 | Triple Code Review security & reliability hardening: separate Agent/MCP token (`pp_agent_*`) from read-only RSS keys, remove wildcard `/mcp` CORS, atomic LLM batch locks & transactions, MyBatis `llmApiKey` null clearing, safe tag taxonomy merge | [v1.37.4](dev-docs/release-notes/v1.37.4_2026-12-28.md) |
 | **v1.37.3** | 2026-12-28 | Increase CJK font scale (`fontSizes`, `Badge`, `Table`, `Button`) & remove x-height distortion for crisp Chinese readability; update GitHub Star footer to `888PigeonPod` across READMEs | [v1.37.3](dev-docs/release-notes/v1.37.3_2026-12-28.md) |
 | **v1.37.2** | 2026-12-28 | Rebrand title to **888PigeonPod 鴿子收音機** across UI/HTML/share metadata and replace app icon with custom `david888.com`-styled pigeon-radio SVG badge | [v1.37.2](dev-docs/release-notes/v1.37.2_2026-12-28.md) |
@@ -23,6 +24,16 @@ Detailed bilingual release notes per version are also maintained under [`dev-doc
 | **v1.31.0** | 2026-10-09 | Upstream baseline release (`aizhimou/pigeon-pod`) | [v1.31.0](dev-docs/release-notes/v1.31.0_2026-10-09.md) |
 
 ---
+
+## [1.37.5] - 2026-12-28
+
+### Added & Changed
+- **Unauthenticated Public RSS Directory (`PublicFeedService`, `PublicEpisodeController`, `LoginForm.jsx`)**:
+  - Added `GET /api/public/feeds` returning ONLY channels, playlists, bundles, and unified feeds whose effective RSS access policy is public (`PUBLIC`, or `INHERIT` when global public RSS is enabled; `PRIVATE` is strictly omitted and zero `?apikey=` tokens are ever exposed).
+  - Rendered the responsive Public Podcast RSS card showcase directly on `/login` with cover thumbnails, tag badges, live keyword filter, one-click RSS URL copy (plus manual copy modal fallback), and direct XML feed links.
+- **Passkey-First Login & Collapsible Password Fallback (`LoginForm.jsx`, `locales/*.json`)**:
+  - Promoted **Sign in with Passkey** as the primary button at the top of the sign-in card.
+  - Folded the username/password form inside a collapsible disclosure (`aria-expanded`, auto-collapsed when Passkeys exist and WebAuthn is supported, auto-expanded when no Passkey is registered yet) with `autocomplete="username webauthn"`, `autocomplete="current-password"`, and `spellCheck={false}`.
 
 ## [1.37.4] - 2026-12-28
 

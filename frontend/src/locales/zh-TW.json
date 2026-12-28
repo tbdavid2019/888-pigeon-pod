@@ -746,5 +746,15 @@
   "pocketcasts_jwt_label": "Web Player Bearer JWT Token",
   "pocketcasts_optional_email": "Email（選填）",
   "pocketcasts_sso_hint_prefix": "使用 Google / Apple SSO 登入且尚未設定密碼？請至 ",
-  "pocketcasts_sso_hint_suffix": " 使用同一個 Gmail 設定密碼（不影響原本 Google 登入），或切換上方「Web JWT Token」貼上 play.pocketcasts.com 開發者工具中的 Bearer Token。"
+  "pocketcasts_sso_hint_suffix": " 使用同一個 Gmail 設定密碼（不影響原本 Google 登入），或切換上方「Web JWT Token」貼上 play.pocketcasts.com 開發者工具中的 Bearer Token。",
+  "use_password_login": "使用帳號密碼登入（備用）",
+  "hide_password_login": "收起帳號密碼登入",
+  "public_rss_directory_title": "公開播客 RSS 頻道列表",
+  "public_rss_no_key_badge": "免金鑰公開訂閱",
+  "public_rss_search_placeholder": "篩選公開訂閱源...",
+  "public_rss_directory_desc": "以下為已開放「公開（免金鑰）」的頻道、播放清單與聚合源，免登入即可直接複製 RSS 連結加入 Apple Podcasts、Pocket Casts 等播客軟體。",
+  "public_rss_directory_empty": "目前尚未開放免金鑰公開 RSS 訂閱源。登入後可在個別頻道或聚合源的訂閱設定中開啟「公開（免金鑰）」。",
+  "feed_bundle_badge": "聚合源",
+  "copy_rss": "複製 RSS",
+  "open_rss": "RSS XML"
 }

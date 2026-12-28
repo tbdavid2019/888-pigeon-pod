@@ -1,6 +1,8 @@
 package top.asimov.pigeon.controller;
 
 import cn.dev33.satoken.util.SaResult;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -9,15 +11,29 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import top.asimov.pigeon.model.response.PublicEpisodeShareResponse;
 import top.asimov.pigeon.service.PublicEpisodeService;
+import top.asimov.pigeon.service.PublicFeedService;
 
 @RestController
 @RequestMapping("/api/public")
 public class PublicEpisodeController {
 
   private final PublicEpisodeService publicEpisodeService;
+  private final PublicFeedService publicFeedService;
+
+  @Autowired
+  public PublicEpisodeController(PublicEpisodeService publicEpisodeService,
+      PublicFeedService publicFeedService) {
+    this.publicEpisodeService = publicEpisodeService;
+    this.publicFeedService = publicFeedService;
+  }
 
   public PublicEpisodeController(PublicEpisodeService publicEpisodeService) {
-    this.publicEpisodeService = publicEpisodeService;
+    this(publicEpisodeService, null);
+  }
+
+  @GetMapping("/feeds")
+  public SaResult getPublicFeeds(HttpServletRequest request) {
+    return SaResult.data(publicFeedService.listPublicFeeds(request));
   }
 
   @GetMapping("/episode/{id}")

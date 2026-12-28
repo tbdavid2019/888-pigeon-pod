@@ -748,5 +748,15 @@
   "pocketcasts_jwt_label": "Web Player Bearer JWT Token",
   "pocketcasts_optional_email": "Email (Optional)",
   "pocketcasts_sso_hint_prefix": "Using Google / Apple SSO without a password? Either set a password (keeps Google SSO intact) at ",
-  "pocketcasts_sso_hint_suffix": ", or switch to \"Web JWT Token\" above and paste the Authorization Bearer token from play.pocketcasts.com DevTools."
+  "pocketcasts_sso_hint_suffix": ", or switch to \"Web JWT Token\" above and paste the Authorization Bearer token from play.pocketcasts.com DevTools.",
+  "use_password_login": "Password Login (Fallback)",
+  "hide_password_login": "Hide Password Login",
+  "public_rss_directory_title": "Public Podcast RSS Directory",
+  "public_rss_no_key_badge": "No API Key Needed",
+  "public_rss_search_placeholder": "Filter public feeds...",
+  "public_rss_directory_desc": "Open channels, playlists, and bundles marked Public can be copied directly into Apple Podcasts, Pocket Casts, Overcast, or any RSS reader without signing in.",
+  "public_rss_directory_empty": "No public RSS feeds are exposed yet. Sign in to enable Public (No API Key) access on individual feeds or bundles.",
+  "feed_bundle_badge": "Bundle",
+  "copy_rss": "Copy RSS",
+  "open_rss": "RSS XML"
 }
