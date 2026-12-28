@@ -7,6 +7,7 @@ Detailed bilingual release notes per version are also maintained under [`dev-doc
 
 | Version | Date | Highlights | Release Notes |
 | --- | --- | --- | --- |
+| **v1.37.6** | 2026-12-28 | Separate GitHub Actions `ci` job (`main` push & PR test/lint/build) from `release` GHCR Docker publishing; clear all frontend Dependabot vulnerabilities (`axios 1.23.0`, `react-router 7.18.8`, `vite 7.3.8`, `i18next 26.7.2`); fix `ShareEpisode` ESLint `no-unsafe-finally` error & remove stray root PNG | [v1.37.6](dev-docs/release-notes/v1.37.6_2026-12-28.md) |
 | **v1.37.5** | 2026-12-28 | Passkey-first login card with collapsible password fallback + unauthenticated Public RSS Directory showcase (`GET /api/public/feeds`) on `/login` | [v1.37.5](dev-docs/release-notes/v1.37.5_2026-12-28.md) |
 | **v1.37.4** | 2026-12-28 | Triple Code Review security & reliability hardening: separate Agent/MCP token (`pp_agent_*`) from read-only RSS keys, remove wildcard `/mcp` CORS, atomic LLM batch locks & transactions, MyBatis `llmApiKey` null clearing, safe tag taxonomy merge | [v1.37.4](dev-docs/release-notes/v1.37.4_2026-12-28.md) |
 | **v1.37.3** | 2026-12-28 | Increase CJK font scale (`fontSizes`, `Badge`, `Table`, `Button`) & remove x-height distortion for crisp Chinese readability; update GitHub Star footer to `888PigeonPod` across READMEs | [v1.37.3](dev-docs/release-notes/v1.37.3_2026-12-28.md) |
@@ -24,6 +25,16 @@ Detailed bilingual release notes per version are also maintained under [`dev-doc
 | **v1.31.0** | 2026-10-09 | Upstream baseline release (`aizhimou/pigeon-pod`) | [v1.31.0](dev-docs/release-notes/v1.31.0_2026-10-09.md) |
 
 ---
+
+## [1.37.6] - 2026-12-28
+
+### Fixed, Security & CI
+- **GitHub Actions CI/CD Workflow (`.github/workflows/build-and-publish.yml`)**:
+  - Updated workflow trigger on `main` to force GitHub Actions `push` event indexing and separate fast validation (`ci`: `npm ci`, `npm run lint`, `npm run build`, `mvn -B test`) on `main` pushes and PRs from multi-arch GHCR Docker image publishing (`build-and-push-image` now runs only on `release` pushes or manual `workflow_dispatch`).
+- **Frontend Dependency Security Remediation (`807f6f8`, `1504149`, `frontend/package.json`, `frontend/package-lock.json`)**:
+  - Upgraded `axios` (`1.23.0`), `react-router` (`7.18.8`), `vite` (`7.3.8`), and `i18next` (`^26.7.2` / `26.7.2`, peer-compatible with `react-i18next@15.7.4`), reducing open Dependabot alerts to `0` (`npm audit` 0 vulnerabilities).
+- **Code Cleanup (`frontend/src/pages/ShareEpisode/index.jsx`)**:
+  - Fixed ESLint `no-unsafe-finally` error (`return` inside `finally`) so `npm run lint` passes with 0 errors repo-wide, and removed the unused root screenshot artifact `orca-paste-1798421038195-1d9b0a0a-d400-496b-a597-b61c321478e4.png`.
 
 ## [1.37.5] - 2026-12-28
 

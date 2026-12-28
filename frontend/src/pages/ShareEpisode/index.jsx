@@ -402,8 +402,9 @@ function ShareEpisode() {
         if (!isMounted) return;
         setIsUnavailable(true);
       } finally {
-        if (!isMounted) return;
-        setIsLoading(false);
+        if (isMounted) {
+          setIsLoading(false);
+        }
       }
     }
 
